@@ -1,0 +1,875 @@
+// Hallenplaner – Zeichenfläche: Ansicht, Auswahl, Transformer, Raster, Einrasten, Zeichenwerkzeuge
+(function () {
+  var C = HP.config, S = HP.state;
+  var RAD = Math.PI / 180;
+
+  var stage, hallLayer, contentLayer, overlayLayer;
+  var linesGroup, equipGroup, labelsGroup, handlesGroup, draftGroup, tr;
+  var gridGroup, dividerGroup, dimGroup;
+  var scale = 10;                       // Pixel pro Meter (inkl. Zoom)
+  var nodes = {};                       // id -> Konva-Knoten
+  var strokeNodes = [];                 // Knoten mit Linien-Treffer
+  var hitRects = [];
+  var selectedId = null;
+  var tool = 'select';
+  var listeners = [];
+  var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  var noRotSnap = false;
+  var spaceDown = false;
+  var draggingNode = null;
+  var draft = null;
+
+  function emit(kind) { listeners.forEach(function (fn) { fn(kind); }); }
+  function settings() { return S.doc.settings; }
+  function hallL() { return C.hall.length; }
+  function hallW() { return C.hall.width; }
+  function snapV(v) { var g = C.grid; return Math.round(v / g) * g; }
+  function maybeSnap(p) { return settings().snap ? { x: snapV(p.x), y: snapV(p.y) } : p; }
+  function rot(px, py, deg) {
+    var a = deg * RAD, c = Math.cos(a), s = Math.sin(a);
+    return { x: px * c - py * s, y: px * s + py * c };
+  }
+
+  // ---------------------------------------------------------------- Aufbau
+  function init(container) {
+    stage = new Konva.Stage({ container: container, width: container.clientWidth || 800, height: container.clientHeight || 600 });
+    hallLayer = new Konva.Layer({ listening: false });
+    contentLayer = new Konva.Layer();
+    overlayLayer = new Konva.Layer({ listening: false });
+    stage.add(hallLayer, contentLayer, overlayLayer);
+
+    linesGroup = new Konva.Group({ name: 'linesLayer' });
+    equipGroup = new Konva.Group({ name: 'equipLayer' });
+    labelsGroup = new Konva.Group({ listening: false });
+    draftGroup = new Konva.Group({ listening: false });
+    handlesGroup = new Konva.Group();
+    tr = new Konva.Transformer({
+      anchorSize: coarse ? 28 : 14,
+      anchorCornerRadius: coarse ? 14 : 3,
+      anchorStroke: '#1d4ed8', anchorFill: '#ffffff', anchorStrokeWidth: 2,
+      borderStroke: '#1d4ed8', borderStrokeWidth: 1.5,
+      rotateAnchorOffset: coarse ? 44 : 30,
+      padding: coarse ? 10 : 4,
+      flipEnabled: false,
+      ignoreStroke: true,
+      boundBoxFunc: function (oldBox, newBox) {
+        if (Math.abs(newBox.width) < 6 || Math.abs(newBox.height) < 6) return oldBox;
+        return newBox;
+      }
+    });
+    contentLayer.add(linesGroup, equipGroup, labelsGroup, draftGroup, tr, handlesGroup);
+
+    buildHall();
+    bindPointer(container);
+    bindKonvaEvents();
+
+    if (window.ResizeObserver) {
+      new ResizeObserver(function () { resize(); }).observe(container);
+    } else {
+      window.addEventListener('resize', resize);
+    }
+    resize(true);
+    render();
+    fit();
+  }
+
+  function resize(skipFit) {
+    var el = stage.container();
+    var w = el.clientWidth, h = el.clientHeight;
+    if (!w || !h) return;
+    var cx = stage.width() / 2, cy = stage.height() / 2;
+    var world = toWorld({ x: cx, y: cy });
+    stage.size({ width: w, height: h });
+    if (skipFit !== true) {
+      // Mittelpunkt der Ansicht beibehalten
+      stage.position({ x: w / 2 - world.x * scale, y: h / 2 - world.y * scale });
+    }
+    afterView();
+  }
+
+  // ---------------------------------------------------------------- Halle
+  function buildHall() {
+    hallLayer.destroyChildren();
+    var L = hallL(), W = hallW(), wall = C.hall.wall;
+    hallLayer.add(new Konva.Rect({ x: -wall, y: -wall, width: L + 2 * wall, height: W + 2 * wall, fill: C.hall.wallColor, cornerRadius: wall / 2 }));
+    hallLayer.add(new Konva.Rect({ x: 0, y: 0, width: L, height: W, fill: C.hall.floor }));
+
+    gridGroup = new Konva.Group();
+    var g = C.grid, i, v;
+    for (i = 1; i * g < L - 1e-6; i++) {
+      v = i * g;
+      gridGroup.add(new Konva.Line({ points: [v, 0, v, W], stroke: isMajor(v) ? 'rgba(80,60,20,0.22)' : 'rgba(80,60,20,0.09)', strokeWidth: 1, strokeScaleEnabled: false }));
+    }
+    for (i = 1; i * g < W - 1e-6; i++) {
+      v = i * g;
+      gridGroup.add(new Konva.Line({ points: [0, v, L, v], stroke: isMajor(v) ? 'rgba(80,60,20,0.22)' : 'rgba(80,60,20,0.09)', strokeWidth: 1, strokeScaleEnabled: false }));
+    }
+    hallLayer.add(gridGroup);
+
+    // Hallenteilung (Trennvorhänge) – liegt über den Spielfeldern
+    dividerGroup = new Konva.Group();
+    C.dividers.forEach(function (x) {
+      dividerGroup.add(new Konva.Line({ points: [x, -wall, x, W + wall], stroke: C.dividerColor, strokeWidth: 0.12, dash: [0.6, 0.35], opacity: 0.85 }));
+    });
+    overlayLayer.add(dividerGroup);
+    dimGroup = new Konva.Group();
+    overlayLayer.add(dimGroup);
+    applySettings();
+  }
+  function isMajor(v) { var m = C.gridMajor; return Math.abs(v / m - Math.round(v / m)) < 1e-6; }
+
+  function regionBounds(region) {
+    var wall = C.hall.wall, L = hallL(), W = hallW();
+    if (region && region !== 'all') {
+      var b = [0].concat(C.dividers, [L]);
+      var i = parseInt(region, 10) - 1;
+      if (i >= 0 && i < b.length - 1) return { x: b[i] - 0.3, y: -wall, width: b[i + 1] - b[i] + 0.6, height: W + 2 * wall };
+    }
+    return { x: -wall, y: -wall, width: L + 2 * wall, height: W + 2 * wall };
+  }
+
+  function applySettings() {
+    var st = settings();
+    gridGroup.visible(!!st.grid);
+    dividerGroup.visible(!!st.dividers);
+    dimGroup.destroyChildren();
+    if (st.region && st.region !== 'all') {
+      var r = regionBounds(st.region), wall = C.hall.wall, L = hallL(), W = hallW();
+      var fill = 'rgba(243,244,246,0.82)';
+      if (r.x > -wall) dimGroup.add(new Konva.Rect({ x: -wall - 1, y: -wall - 1, width: r.x + wall + 1, height: W + 2 * wall + 2, fill: fill }));
+      if (r.x + r.width < L + wall) dimGroup.add(new Konva.Rect({ x: r.x + r.width, y: -wall - 1, width: L + wall + 1 - (r.x + r.width), height: W + 2 * wall + 2, fill: fill }));
+    }
+    linesGroup.listening(!st.lockLines);
+    if (st.lockLines && selectedId) {
+      var it = S.find(selectedId);
+      if (it && it.type !== 'equip') select(null);
+    }
+    applyTransformer();
+    stage.batchDraw();
+  }
+
+  // ---------------------------------------------------------------- Ansicht
+  function toWorld(p) { return { x: (p.x - stage.x()) / scale, y: (p.y - stage.y()) / scale }; }
+  function toScreen(p) { return { x: p.x * scale + stage.x(), y: p.y * scale + stage.y() }; }
+
+  function setScale(s, anchor) {
+    s = Math.max(C.minPxPerMeter, Math.min(C.maxPxPerMeter, s));
+    anchor = anchor || { x: stage.width() / 2, y: stage.height() / 2 };
+    var w = toWorld(anchor);
+    scale = s;
+    stage.scale({ x: s, y: s });
+    stage.position({ x: anchor.x - w.x * s, y: anchor.y - w.y * s });
+    afterView();
+  }
+
+  function fit(region) {
+    if (region === undefined) region = settings().region;
+    var b = regionBounds(region);
+    var pad = 16, w = stage.width(), h = stage.height();
+    var s = Math.min((w - 2 * pad) / b.width, (h - 2 * pad) / b.height);
+    scale = Math.max(C.minPxPerMeter, Math.min(C.maxPxPerMeter, s));
+    stage.scale({ x: scale, y: scale });
+    stage.position({ x: w / 2 - (b.x + b.width / 2) * scale, y: h / 2 - (b.y + b.height / 2) * scale });
+    afterView();
+  }
+
+  function afterView() {
+    var hw = C.hitPx / scale;
+    strokeNodes.forEach(function (n) { n.hitStrokeWidth(Math.max(n.strokeWidth(), hw)); });
+    positionHandles();
+    fitAnchors();
+    tr.forceUpdate();
+    stage.batchDraw();
+    emit('view');
+  }
+
+  function viewCenter() { return toWorld({ x: stage.width() / 2, y: stage.height() / 2 }); }
+
+  // ---------------------------------------------------------------- Elemente zeichnen
+  function arcShape(o) {
+    var r = o.r, a0 = o.start * RAD, a1 = o.end * RAD;
+    var sh = new Konva.Shape({
+      x: o.x, y: o.y, rotation: o.rotation || 0,
+      stroke: o.color, strokeWidth: o.width, dash: o.dash ? [0.15, 0.15] : null, dashEnabled: !!o.dash,
+      lineCap: 'butt', fillEnabled: false,
+      sceneFunc: function (ctx, shape) {
+        ctx.beginPath();
+        ctx.arc(0, 0, r, a0, a1, false);
+        ctx.strokeShape(shape);
+      }
+    });
+    // Begrenzungsrahmen des Bogens (für Auswahl und Transformer)
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (var i = 0; i <= 32; i++) {
+      var a = a0 + (a1 - a0) * i / 32, x = Math.cos(a) * r, y = Math.sin(a) * r;
+      minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+    }
+    sh.getSelfRect = function () { return { x: minX, y: minY, width: Math.max(maxX - minX, 0.01), height: Math.max(maxY - minY, 0.01) }; };
+    return sh;
+  }
+
+  function primitive(p, color, width) {
+    var dash = p.dash ? [0.15, 0.15] : null, n;
+    if (p.type === 'line') {
+      n = new Konva.Line({ points: [p.x1, p.y1, p.x2, p.y2], stroke: color, strokeWidth: width, lineCap: 'butt', dash: dash, dashEnabled: !!p.dash });
+    } else if (p.type === 'arc') {
+      n = arcShape({ x: p.x, y: p.y, r: p.r, start: p.start, end: p.end, color: color, width: width, dash: p.dash });
+    } else if (p.type === 'circle') {
+      n = new Konva.Circle({ x: p.x, y: p.y, radius: p.r, stroke: color, strokeWidth: width, dash: dash, dashEnabled: !!p.dash });
+    }
+    strokeNodes.push(n);
+    return n;
+  }
+
+  function dashOf(it) { return it.dash ? [Math.max(0.15, it.width * 3), Math.max(0.15, it.width * 3)] : null; }
+
+  function makeNode(it) {
+    var n;
+    var common = { id: it.id, name: 'item', draggable: !it.locked };
+    if (it.type === 'field') {
+      n = new Konva.Group(Object.assign({ x: it.x, y: it.y, rotation: it.rotation || 0 }, common));
+      HP.fields.build(it.sport).forEach(function (p) { n.add(primitive(p, it.color, it.width || C.lineWidth)); });
+    } else if (it.type === 'line') {
+      n = new Konva.Line(Object.assign({ points: [it.x1, it.y1, it.x2, it.y2], stroke: it.color, strokeWidth: it.width, lineCap: 'round', dash: dashOf(it), dashEnabled: !!it.dash }, common));
+      strokeNodes.push(n);
+    } else if (it.type === 'arc') {
+      n = arcShape(it);
+      n.setAttrs(common);
+      if (it.dash) n.dash([0.15, 0.15]);
+      strokeNodes.push(n);
+    } else if (it.type === 'circle') {
+      n = new Konva.Circle(Object.assign({ x: it.x, y: it.y, radius: it.r, stroke: it.color, strokeWidth: it.width, dash: dashOf(it), dashEnabled: !!it.dash }, common));
+      strokeNodes.push(n);
+    } else if (it.type === 'rect') {
+      n = new Konva.Rect(Object.assign({ x: it.x, y: it.y, width: it.w, height: it.h, offsetX: it.w / 2, offsetY: it.h / 2,
+        rotation: it.rotation || 0, stroke: it.color, strokeWidth: it.width, dash: dashOf(it), dashEnabled: !!it.dash }, common));
+      strokeNodes.push(n);
+    } else if (it.type === 'equip') {
+      n = new Konva.Group(Object.assign({ x: it.x, y: it.y, rotation: it.rotation || 0 }, common));
+      var w = it.w, h = it.h;
+      var hit = new Konva.Rect({ x: -w / 2, y: -h / 2, width: w, height: h, fill: 'rgba(0,0,0,0)',
+        hitFunc: function (ctx, shape) {
+          var s = shape.getAbsoluteScale().x || 1, min = (coarse ? 36 : 22) / s;
+          var W = Math.max(w, min), H = Math.max(h, min);
+          ctx.beginPath(); ctx.rect(w / 2 - W / 2, h / 2 - H / 2, W, H); ctx.closePath();
+          ctx.fillStrokeShape(shape);
+        } });
+      n.add(hit);
+      var body = new Konva.Group({ listening: false });
+      HP.equipment.drawInto(body, it);
+      n.add(body);
+      if (it.locked) n.opacity(0.92);
+    }
+    if (n && it.type !== 'line') bindTransform(n);
+    return n;
+  }
+
+  function makeLabel(it) {
+    var text = String(it.label || '').trim(), num = String(it.number || '').trim();
+    if (!text && !num) return null;
+    var g = new Konva.Group({ id: 'lbl_' + it.id });
+    var fs = 0.34;
+    if (text) {
+      var lab = new Konva.Label({ name: 'text' });
+      lab.add(new Konva.Tag({ fill: 'rgba(255,255,255,0.88)', cornerRadius: 0.08, stroke: 'rgba(0,0,0,0.25)', strokeWidth: 0.015 }));
+      lab.add(new Konva.Text({ text: text, fontSize: fs, fontFamily: 'system-ui, sans-serif', fill: '#111827', padding: 0.06 }));
+      lab.offsetX(lab.width() / 2);
+      g.add(lab);
+    }
+    if (num) {
+      var badge = new Konva.Group({ name: 'badge' });
+      var r = Math.max(0.2, 0.12 + num.length * 0.07);
+      badge.add(new Konva.Circle({ radius: r, fill: '#111827', stroke: '#ffffff', strokeWidth: 0.04 }));
+      var t = new Konva.Text({ text: num, fontSize: 0.3, fontStyle: 'bold', fontFamily: 'system-ui, sans-serif', fill: '#ffffff' });
+      t.offsetX(t.width() / 2); t.offsetY(t.height() / 2 - 0.01);
+      badge.add(t);
+      g.add(badge);
+    }
+    return g;
+  }
+
+  function placeLabel(lbl, x, y, w, h, rotation) {
+    if (!lbl) return;
+    var a = (rotation || 0) * RAD;
+    var ext = Math.abs(w / 2 * Math.sin(a)) + Math.abs(h / 2 * Math.cos(a));
+    lbl.position({ x: x, y: y });
+    var text = lbl.findOne('.text'), badge = lbl.findOne('.badge');
+    if (text) text.position({ x: 0, y: ext + 0.08 });
+    if (badge) badge.position({ x: 0, y: 0 });
+  }
+
+  function render() {
+    linesGroup.destroyChildren();
+    equipGroup.destroyChildren();
+    labelsGroup.destroyChildren();
+    nodes = {}; strokeNodes = [];
+    var st = settings();
+    S.doc.items.forEach(function (it) {
+      if (it.sport && st.sports[it.sport] === false) return;
+      var n = makeNode(it);
+      if (!n) return;
+      nodes[it.id] = n;
+      if (it.type === 'equip') {
+        equipGroup.add(n);
+        var lbl = makeLabel(it);
+        if (lbl) { labelsGroup.add(lbl); placeLabel(lbl, it.x, it.y, it.w, it.h, it.rotation); }
+      } else {
+        linesGroup.add(n);
+      }
+    });
+    if (selectedId && !nodes[selectedId]) selectedId = null;
+    afterView();
+    applyTransformer();
+    stage.batchDraw();
+  }
+
+  // ---------------------------------------------------------------- Auswahl
+  function select(id) {
+    if (id && !nodes[id]) id = null;
+    if (id === selectedId) { applyTransformer(); return; }
+    selectedId = id;
+    applyTransformer();
+    emit('select');
+  }
+
+  function rotationSnaps(it) {
+    if (it.type === 'field') return [0, 90, 180, 270];
+    if (noRotSnap || !settings().rotationSnap) return [];
+    var a = [];
+    for (var d = 0; d < 360; d += C.rotationStep) a.push(d);
+    return a;
+  }
+
+  function applyTransformer() {
+    if (!tr) return;
+    handlesGroup.destroyChildren();
+    var it = selectedId ? S.find(selectedId) : null, n = selectedId ? nodes[selectedId] : null;
+    if (!it || !n) { tr.nodes([]); stage.batchDraw(); return; }
+    if (it.type === 'line') {
+      tr.nodes([]);
+      if (!it.locked) buildHandles(it, n);
+      else { tr.nodes([n]); tr.setAttrs({ resizeEnabled: false, rotateEnabled: false, borderDash: [6, 4] }); }
+      stage.batchDraw();
+      return;
+    }
+    var def = it.type === 'equip' ? HP.equipment.get(it.kind) : null;
+    var anchors = ['top-left', 'top-center', 'top-right', 'middle-right', 'middle-left', 'bottom-left', 'bottom-center', 'bottom-right'];
+    var corners = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
+    var cfg = { resizeEnabled: true, rotateEnabled: true, keepRatio: false, enabledAnchors: anchors, borderDash: null,
+      rotationSnaps: rotationSnaps(it), rotationSnapTolerance: it.type === 'field' ? 45 : C.rotationStep / 2 };
+    if (it.type === 'field' || it.type === 'arc') cfg.resizeEnabled = false;
+    if (it.type === 'circle') { cfg.rotateEnabled = false; cfg.keepRatio = true; cfg.enabledAnchors = corners; }
+    if (def && def.round) { cfg.keepRatio = true; cfg.enabledAnchors = corners; }
+    if (def && def.stretch) cfg.enabledAnchors = ['middle-left', 'middle-right'];
+    if (it.locked) { cfg.resizeEnabled = false; cfg.rotateEnabled = false; cfg.borderDash = [6, 4]; }
+    tr.setAttrs(cfg);
+    tr.setAttr('baseAnchors', cfg.resizeEnabled ? cfg.enabledAnchors : []);
+    tr.nodes([n]);
+    fitAnchors();
+    tr.moveToTop(); handlesGroup.moveToTop();
+    stage.batchDraw();
+  }
+
+  // Bei kleinen Elementen auf dem Bildschirm weniger Griffe zeigen, damit das Element sichtbar bleibt
+  function fitAnchors() {
+    var base = tr.getAttr('baseAnchors');
+    if (!base || !tr.nodes().length) return;
+    var r = tr.nodes()[0].getClientRect({ skipStroke: true });
+    var m = Math.min(r.width, r.height), a = tr.anchorSize();
+    var corners = base.filter(function (x) { return x.indexOf('-center') < 0 && x.indexOf('middle-') < 0; });
+    var list = base;
+    if (m < a * 2.2) list = base.length === 2 ? base : [];
+    else if (m < a * 5) list = corners.length ? corners : base;
+    tr.enabledAnchors(list);
+    tr.resizeEnabled(list.length > 0);
+  }
+
+  function buildHandles(it, n) {
+    [1, 2].forEach(function (k) {
+      var h = new Konva.Circle({ name: 'handle', radius: 1, fill: '#ffffff', stroke: '#1d4ed8', strokeWidth: 2, strokeScaleEnabled: false, draggable: true });
+      h.setAttr('end', k);
+      h.on('dragmove', function () {
+        var p = maybeSnap(h.position());
+        h.position(p);
+        var pts = n.points().slice(), ox = n.x(), oy = n.y();
+        if (k === 1) { pts[0] = p.x - ox; pts[1] = p.y - oy; } else { pts[2] = p.x - ox; pts[3] = p.y - oy; }
+        n.points(pts);
+      });
+      h.on('dragend', function () {
+        var pts = n.points(), ox = n.x(), oy = n.y();
+        S.change(function () {
+          it = S.find(selectedId);
+          if (!it) return;
+          it.x1 = round(pts[0] + ox); it.y1 = round(pts[1] + oy); it.x2 = round(pts[2] + ox); it.y2 = round(pts[3] + oy);
+        });
+      });
+      handlesGroup.add(h);
+    });
+    positionHandles();
+  }
+
+  function positionHandles() {
+    if (!handlesGroup) return;
+    var hs = handlesGroup.children;
+    if (!hs || !hs.length || !selectedId || !nodes[selectedId]) return;
+    var n = nodes[selectedId], pts = n.points(), r = C.handlePx / 2 / scale * (coarse ? 1 : 0.65);
+    hs.forEach(function (h) {
+      var k = h.getAttr('end');
+      h.radius(r);
+      h.position({ x: (k === 1 ? pts[0] : pts[2]) + n.x(), y: (k === 1 ? pts[1] : pts[3]) + n.y() });
+    });
+  }
+
+  function round(v) { return Math.round(v * 1000) / 1000; }
+
+  // ---------------------------------------------------------------- Konva-Ereignisse
+  function itemNodeOf(target) {
+    if (!target || target === stage) return null;
+    if (target.findAncestor && target.findAncestor('Transformer')) return 'ui';
+    if (target.hasName && target.hasName('handle')) return 'ui';
+    var n = target.hasName && target.hasName('item') ? target : target.findAncestor('.item');
+    return n || null;
+  }
+
+  function bindKonvaEvents() {
+    stage.on('pointerdown', function (e) {
+      if (tool !== 'select' || spaceDown) return;
+      var n = itemNodeOf(e.target);
+      if (n && n !== 'ui') select(n.id());
+    });
+
+    contentLayer.on('dragstart', function (e) {
+      var n = e.target;
+      if (n.hasName('item')) { draggingNode = n; if (n.id() !== selectedId) select(n.id()); }
+    });
+
+    contentLayer.on('dragmove', function (e) {
+      var n = e.target;
+      if (!n.hasName('item')) return;
+      var it = S.find(n.id());
+      if (!it) return;
+      if (settings().snap) {
+        if (it.type === 'line') {
+          n.x(snapV(it.x1 + n.x()) - it.x1); n.y(snapV(it.y1 + n.y()) - it.y1);
+        } else {
+          n.x(snapV(n.x())); n.y(snapV(n.y()));
+        }
+      }
+      if (it.type === 'equip') placeLabel(labelsGroup.findOne('#lbl_' + it.id), n.x(), n.y(), it.w, it.h, n.rotation());
+      if (it.type === 'line') positionHandles();
+    });
+
+    contentLayer.on('dragend', function (e) {
+      var n = e.target;
+      if (!n.hasName('item')) return;
+      draggingNode = null;
+      var id = n.id();
+      S.change(function () {
+        var it = S.find(id);
+        if (!it) return;
+        if (it.type === 'line') {
+          var dx = n.x(), dy = n.y();
+          it.x1 = round(it.x1 + dx); it.y1 = round(it.y1 + dy); it.x2 = round(it.x2 + dx); it.y2 = round(it.y2 + dy);
+        } else {
+          it.x = round(n.x()); it.y = round(n.y());
+        }
+      });
+    });
+
+  }
+
+  // Transformer-Ereignisse direkt am Element (sie laufen nicht über die Ebene)
+  function bindTransform(n) {
+    n.on('transform', function () {
+      var it = S.find(n.id());
+      if (it && it.type === 'equip') placeLabel(labelsGroup.findOne('#lbl_' + it.id), n.x(), n.y(), it.w * Math.abs(n.scaleX()), it.h * Math.abs(n.scaleY()), n.rotation());
+    });
+    n.on('transformend', function () {
+      var id = n.id();
+      S.change(function () {
+        var it = S.find(id);
+        if (!it) return;
+        var sx = Math.abs(n.scaleX()), sy = Math.abs(n.scaleY());
+        it.x = round(n.x()); it.y = round(n.y());
+        it.rotation = round(((n.rotation() % 360) + 360) % 360);
+        if (it.type === 'equip' || it.type === 'rect') {
+          it.w = round(Math.max(0.05, it.w * sx)); it.h = round(Math.max(0.05, it.h * sy));
+        } else if (it.type === 'circle') {
+          it.r = round(Math.max(0.05, it.r * sx));
+          delete it.rotation;
+        }
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------- Zeiger: Verschieben, Pinch, Zeichnen
+  function bindPointer(el) {
+    var pointers = new Map();
+    var pan = null, pinch = null;
+
+    function local(e) { var r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+    function two() {
+      var a = Array.from(pointers.values());
+      return { a: a[0], b: a[1], d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), c: { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 } };
+    }
+
+    el.addEventListener('pointerdown', function (e) {
+      var p = local(e);
+      pointers.set(e.pointerId, p);
+      if (pointers.size === 2) {
+        // Zwei Finger: Zoomen und Verschieben der Ansicht
+        if (draggingNode) { try { draggingNode.stopDrag(); } catch (x) { /* */ } }
+        if (tr.isTransforming()) tr.stopTransform();
+        cancelDraft();
+        pan = null;
+        var t = two();
+        pinch = { d: t.d, c: t.c, scale: scale, world: toWorld(t.c) };
+        return;
+      }
+      if (pointers.size > 2) return;
+      stage.setPointersPositions(e);
+      var hit = stage.getIntersection(p);
+      if (e.button === 1 || spaceDown || (e.button === 0 && tool === 'select' && !hit)) {
+        if (e.button === 1) e.preventDefault();
+        pan = { x: p.x, y: p.y, sx: stage.x(), sy: stage.y(), moved: false, id: e.pointerId };
+        el.classList.add('panning');
+      } else if (tool !== 'select' && e.button === 0) {
+        drawDown(toWorld(p));
+      }
+    });
+
+    el.addEventListener('pointermove', function (e) {
+      var p = local(e);
+      if (pointers.has(e.pointerId)) pointers.set(e.pointerId, p);
+      if (pinch && pointers.size >= 2) {
+        var t = two();
+        var ns = Math.max(C.minPxPerMeter, Math.min(C.maxPxPerMeter, pinch.scale * t.d / Math.max(pinch.d, 1)));
+        scale = ns;
+        stage.scale({ x: ns, y: ns });
+        stage.position({ x: t.c.x - pinch.world.x * ns, y: t.c.y - pinch.world.y * ns });
+        afterView();
+        return;
+      }
+      if (pan && e.pointerId === pan.id) {
+        var dx = p.x - pan.x, dy = p.y - pan.y;
+        if (Math.abs(dx) + Math.abs(dy) > 4) pan.moved = true;
+        stage.position({ x: pan.sx + dx, y: pan.sy + dy });
+        afterView();
+        return;
+      }
+      if (draft) drawMove(toWorld(p), pointers.size > 0);
+    });
+
+    function up(e) {
+      var p = local(e);
+      var had = pointers.has(e.pointerId);
+      pointers.delete(e.pointerId);
+      if (pinch) {
+        if (pointers.size === 0) pinch = null;
+        return;
+      }
+      if (pan && e.pointerId === pan.id) {
+        if (!pan.moved && tool === 'select' && e.type === 'pointerup') select(null);
+        pan = null;
+        el.classList.remove('panning');
+        return;
+      }
+      if (draft && had && e.type === 'pointerup') drawUp(toWorld(p));
+    }
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse' && !pointers.has(e.pointerId) && draft && !draft.down) drawPreview(); });
+
+    el.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      var d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+      var k = e.ctrlKey ? 0.01 : 0.0018;
+      setScale(scale * Math.exp(-d * k), local(e));
+    }, { passive: false });
+
+    el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  }
+
+  // ---------------------------------------------------------------- Zeichenwerkzeuge
+  function setTool(t) {
+    tool = t;
+    cancelDraft();
+    if (t !== 'select') select(null);
+    contentLayer.listening(t === 'select' && !spaceDown);
+    stage.container().classList.toggle('drawing', t !== 'select');
+    contentLayer.draw();
+    emit('tool');
+  }
+
+  function drawDown(p) {
+    p = maybeSnap(p);
+    if (!draft) {
+      draft = { start: p, end: p, down: true, dragged: false };
+      drawPreview();
+    } else {
+      draft.end = p;
+      finishDraft();
+    }
+  }
+  function drawMove(p, isDown) {
+    p = maybeSnap(p);
+    draft.end = p;
+    if (isDown && draft.down && Math.hypot(p.x - draft.start.x, p.y - draft.start.y) > 0.3) draft.dragged = true;
+    drawPreview();
+  }
+  function drawUp(p) {
+    if (!draft) return;
+    draft.down = false;
+    if (draft.dragged) { draft.end = maybeSnap(p); finishDraft(); }
+  }
+  function cancelDraft() { draft = null; if (draftGroup) { draftGroup.destroyChildren(); stage.batchDraw(); } }
+
+  function drawPreview() {
+    draftGroup.destroyChildren();
+    if (!draft) return;
+    var a = draft.start, b = draft.end, st = HP.editor.drawStyle;
+    var o = { stroke: st.color, strokeWidth: st.width, dash: [0.3, 0.2], opacity: 0.8 };
+    if (tool === 'line') draftGroup.add(new Konva.Line(Object.assign({ points: [a.x, a.y, b.x, b.y] }, o)));
+    if (tool === 'rect') draftGroup.add(new Konva.Rect(Object.assign({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) }, o)));
+    if (tool === 'circle') draftGroup.add(new Konva.Circle(Object.assign({ x: a.x, y: a.y, radius: Math.hypot(b.x - a.x, b.y - a.y) }, o)));
+    draftGroup.add(new Konva.Circle({ x: a.x, y: a.y, radius: 6 / scale, fill: st.color }));
+    stage.batchDraw();
+  }
+
+  function finishDraft() {
+    var a = draft.start, b = draft.end, st = HP.editor.drawStyle, item = null;
+    var base = { id: S.uid(), color: st.color, width: st.width, dash: st.dash };
+    if (tool === 'line' && Math.hypot(b.x - a.x, b.y - a.y) > 0.05) {
+      item = Object.assign({ type: 'line', x1: round(a.x), y1: round(a.y), x2: round(b.x), y2: round(b.y) }, base);
+    } else if (tool === 'rect' && Math.abs(b.x - a.x) > 0.05 && Math.abs(b.y - a.y) > 0.05) {
+      var w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
+      item = Object.assign({ type: 'rect', x: round(Math.min(a.x, b.x) + w / 2), y: round(Math.min(a.y, b.y) + h / 2), w: round(w), h: round(h), rotation: 0 }, base);
+    } else if (tool === 'circle' && Math.hypot(b.x - a.x, b.y - a.y) > 0.05) {
+      item = Object.assign({ type: 'circle', x: round(a.x), y: round(a.y), r: round(Math.hypot(b.x - a.x, b.y - a.y)) }, base);
+    }
+    draft = null;
+    draftGroup.destroyChildren();
+    if (item) {
+      if (settings().lockLines) S.setting('lockLines', false);
+      S.change(function (d) { d.items.push(item); });
+      setTool('select');
+      select(item.id);
+    } else {
+      stage.batchDraw();
+    }
+  }
+
+  // ---------------------------------------------------------------- Bearbeiten
+  function selected() { return selectedId ? S.find(selectedId) : null; }
+
+  function update(patch, id) {
+    id = id || selectedId;
+    if (!id) return;
+    S.change(function () {
+      var it = S.find(id);
+      if (!it) return;
+      Object.keys(patch).forEach(function (k) {
+        if (patch[k] === undefined) delete it[k]; else it[k] = patch[k];
+      });
+    });
+  }
+
+  function insertEquipment(kind, at) {
+    var def = HP.equipment.get(kind);
+    if (!def) return;
+    var p = maybeSnap(at || viewCenter());
+    var item = { id: S.uid(), type: 'equip', kind: kind, x: round(p.x), y: round(p.y), w: def.w, h: def.h, rotation: 0,
+      color: def.color, label: '', number: '' };
+    if (def.parts) item.parts = def.parts;
+    if (tool !== 'select') setTool('select');
+    S.change(function (d) { d.items.push(item); });
+    select(item.id);
+  }
+
+  function removeSelected() {
+    var it = selected();
+    if (!it || it.locked) return;
+    var id = it.id;
+    selectedId = null;
+    S.change(function (d) { d.items = d.items.filter(function (x) { return x.id !== id; }); });
+    emit('select');
+  }
+
+  function duplicateSelected() {
+    var it = selected();
+    if (!it) return;
+    var c = JSON.parse(JSON.stringify(it));
+    c.id = S.uid();
+    delete c.locked;
+    if (c.type === 'line') { c.x1 += 1; c.y1 += 1; c.x2 += 1; c.y2 += 1; } else { c.x += 1; c.y += 1; }
+    S.change(function (d) { d.items.push(c); });
+    select(c.id);
+  }
+
+  function rotateSelected(deg) {
+    var it = selected();
+    if (!it || it.locked) return;
+    if (it.type === 'circle') return;
+    S.change(function () {
+      it = S.find(selectedId);
+      if (it.type === 'line') {
+        var mx = (it.x1 + it.x2) / 2, my = (it.y1 + it.y2) / 2;
+        var a = rot(it.x1 - mx, it.y1 - my, deg), b = rot(it.x2 - mx, it.y2 - my, deg);
+        it.x1 = round(mx + a.x); it.y1 = round(my + a.y); it.x2 = round(mx + b.x); it.y2 = round(my + b.y);
+      } else {
+        it.rotation = (((it.rotation || 0) + deg) % 360 + 360) % 360;
+      }
+    });
+  }
+
+  function nudge(dx, dy) {
+    var it = selected();
+    if (!it || it.locked) return;
+    S.change(function () {
+      it = S.find(selectedId);
+      if (it.type === 'line') { it.x1 = round(it.x1 + dx); it.x2 = round(it.x2 + dx); it.y1 = round(it.y1 + dy); it.y2 = round(it.y2 + dy); }
+      else { it.x = round(it.x + dx); it.y = round(it.y + dy); }
+    });
+  }
+
+  function order(where) {
+    var it = selected();
+    if (!it) return;
+    S.change(function (d) {
+      var i = S.index(it.id);
+      var x = d.items.splice(i, 1)[0];
+      if (where === 'front') d.items.push(x); else d.items.unshift(x);
+    });
+  }
+
+  function toggleLock() {
+    var it = selected();
+    if (!it) return;
+    update({ locked: it.locked ? undefined : true });
+  }
+
+  function resetSize() {
+    var it = selected();
+    if (!it || it.type !== 'equip') return;
+    var def = HP.equipment.get(it.kind);
+    update({ w: def.w, h: def.h });
+  }
+
+  // Feld in einzelne Linien zerlegen
+  function ungroup() {
+    var it = selected();
+    if (!it || it.type !== 'field') return;
+    var prims = HP.fields.build(it.sport), out = [];
+    var r = it.rotation || 0;
+    function P(x, y) { var q = rot(x, y, r); return { x: round(it.x + q.x), y: round(it.y + q.y) }; }
+    prims.forEach(function (p) {
+      var base = { id: S.uid(), sport: it.sport, color: it.color, width: it.width || C.lineWidth, dash: !!p.dash };
+      if (p.type === 'line') {
+        var a = P(p.x1, p.y1), b = P(p.x2, p.y2);
+        out.push(Object.assign({ type: 'line', x1: a.x, y1: a.y, x2: b.x, y2: b.y }, base));
+      } else if (p.type === 'arc') {
+        var c = P(p.x, p.y);
+        out.push(Object.assign({ type: 'arc', x: c.x, y: c.y, r: p.r, start: p.start, end: p.end, rotation: r }, base));
+      } else if (p.type === 'circle') {
+        var m = P(p.x, p.y);
+        out.push(Object.assign({ type: 'circle', x: m.x, y: m.y, r: p.r }, base));
+      }
+    });
+    var id = it.id;
+    selectedId = null;
+    S.change(function (d) {
+      var i = S.index(id);
+      d.items.splice.apply(d.items, [i, 1].concat(out));
+    });
+    emit('select');
+  }
+
+  function setNoRotationSnap(v) {
+    noRotSnap = v;
+    var it = selected();
+    if (it && it.type !== 'field') tr.rotationSnaps(rotationSnaps(it));
+  }
+
+  function setSpace(v) {
+    spaceDown = v;
+    contentLayer.listening(!v && tool === 'select');
+    stage.container().classList.toggle('space', v);
+    contentLayer.batchDraw();
+  }
+
+  // ---------------------------------------------------------------- Export
+  function exportPNG(pixelRatio, opts) {
+    opts = opts || {};
+    var st = settings();
+    var b = regionBounds(st.region);
+    var title = opts.title !== undefined ? opts.title : S.doc.title;
+    var ppm = 30;
+    var keep = { scale: scale, x: stage.x(), y: stage.y(), w: stage.width(), h: stage.height() };
+    var sel = selectedId;
+    tr.nodes([]); handlesGroup.visible(false); draftGroup.visible(false); dimGroup.visible(false);
+    var top = b.y, extra = null;
+    if (title) {
+      top = b.y - 2.2;
+      extra = new Konva.Group();
+      extra.add(new Konva.Rect({ x: b.x, y: top, width: b.width, height: 2.2, fill: '#ffffff' }));
+      extra.add(new Konva.Text({ x: b.x + 0.2, y: top + 0.45, text: title, fontSize: 1.2, fontStyle: 'bold', fontFamily: 'system-ui, sans-serif', fill: '#111827', width: b.width - 0.4, ellipsis: true, wrap: 'none' }));
+      overlayLayer.add(extra);
+    }
+    var bg = new Konva.Rect({ x: b.x, y: top, width: b.width, height: b.y + b.height - top, fill: '#ffffff' });
+    hallLayer.add(bg); bg.moveToBottom();
+    stage.size({ width: Math.round(b.width * ppm), height: Math.round((b.y + b.height - top) * ppm) });
+    stage.scale({ x: ppm, y: ppm });
+    stage.position({ x: -b.x * ppm, y: -top * ppm });
+    var url = stage.toDataURL({ pixelRatio: pixelRatio || 3, mimeType: 'image/png' });
+    bg.destroy();
+    if (extra) extra.destroy();
+    handlesGroup.visible(true); draftGroup.visible(true); dimGroup.visible(true);
+    stage.size({ width: keep.w, height: keep.h });
+    scale = keep.scale;
+    stage.scale({ x: scale, y: scale });
+    stage.position({ x: keep.x, y: keep.y });
+    selectedId = sel;
+    applyTransformer();
+    afterView();
+    return url;
+  }
+
+  HP.editor = {
+    drawStyle: { color: '#d62828', width: 0.05, dash: false },
+    init: init,
+    on: function (fn) { listeners.push(fn); },
+    render: render,
+    applySettings: applySettings,
+    fit: fit,
+    zoomBy: function (f) { setScale(scale * f); },
+    getScale: function () { return scale; },
+    toWorld: function (clientX, clientY) {
+      var r = stage.container().getBoundingClientRect();
+      return toWorld({ x: clientX - r.left, y: clientY - r.top });
+    },
+    isOverStage: function (clientX, clientY) {
+      var r = stage.container().getBoundingClientRect();
+      return clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom;
+    },
+    select: select,
+    selected: selected,
+    selectedId: function () { return selectedId; },
+    tool: function () { return tool; },
+    setTool: setTool,
+    cancelDraft: cancelDraft,
+    update: update,
+    insertEquipment: insertEquipment,
+    removeSelected: removeSelected,
+    duplicateSelected: duplicateSelected,
+    rotateSelected: rotateSelected,
+    nudge: nudge,
+    order: order,
+    toggleLock: toggleLock,
+    resetSize: resetSize,
+    ungroup: ungroup,
+    setNoRotationSnap: setNoRotationSnap,
+    setSpace: setSpace,
+    exportPNG: exportPNG,
+    stage: function () { return stage; }
+  };
+})();

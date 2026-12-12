@@ -1,0 +1,238 @@
+# Hallenplaner – Bauplan für Claude Code
+
+Browserbasierter Editor zum Planen von Geräteaufbauten in der Sporthalle.
+Zielgeräte: **Laptop (Maus + Tastatur)** und **Tablet (Touch)**.
+Stand: Dezember 2026 · Status: Prototyp gebaut (Schritte 1–6 umgesetzt)
+
+---
+
+## 1. Ziel des Prototyps
+
+- Draufsicht einer Standard-Sporthalle, maßstabsgetreu in Metern
+- Spielfeldlinien für **Handball, Volleyball, Basketball und Badminton** als Vorlage
+- Linien **einfügen, umfärben, verschieben, löschen** (einzeln oder als ganzes Feld)
+- **Grundausstattung an Sportgeräten** einfügen, verschieben, drehen, skalieren
+- Aufbauten speichern, laden, als Bild exportieren und drucken
+- Läuft **offline per Doppelklick** auf `index.html` – ohne Installation und ohne Server
+
+---
+
+## 2. Technische Entscheidungen
+
+| Thema | Entscheidung | Begründung |
+|---|---|---|
+| Plattform | HTML + CSS + JavaScript, kein Build-Tool | einfach, überall lauffähig |
+| Zeichenfläche | **Konva.js** (Canvas) | Verschieben/Drehen/Skalieren (Transformer) und Touch bereits eingebaut |
+| Einbindung | `konva.min.js` **lokal im Ordner** `lib/` | funktioniert offline |
+| Skripte | klassische `<script>`-Tags, **keine ES-Module** | ES-Module werden über `file://` blockiert |
+| Datenmodell | alle Maße intern in **Metern**, Umrechnung über `pxPerMeter` | Maßstab und Zoom unabhängig von Daten |
+| Speichern | JSON-Datei (Download/Upload) + Autosave in `localStorage` | Austausch zwischen Laptop und Tablet über Datei |
+| Export | PNG (`stage.toDataURL({pixelRatio: 3})`) und Druckansicht | Aushang, Stundenentwurf |
+
+### Ordnerstruktur
+
+```
+hallenplaner/
+├── index.html
+├── css/style.css
+├── lib/konva.min.js
+├── js/
+│   ├── config.js       // Hallenmaße, Farben, Raster
+│   ├── fields.js       // Feldgeometrien (Handball, Volleyball, Basketball, Badminton)
+│   ├── equipment.js    // Gerätekatalog mit Maßen und Zeichenfunktionen
+│   ├── state.js        // Datenmodell, Undo/Redo, Speichern/Laden
+│   ├── editor.js       // Auswahl, Transformer, Raster, Einrasten
+│   ├── ui.js           // Werkzeugleiste, Eigenschaften-Panel, Gerätepalette
+│   └── app.js          // Start, Verdrahtung
+└── CLAUDE.md           // Kurzfassung dieses Bauplans für Claude Code
+```
+
+---
+
+## 3. Die Halle
+
+**Standard: Dreifeldhalle 27 × 45 m** (übliche Schulsporthalle nach DIN 18032; nur sie fasst ein Handballfeld).
+
+- Hallenwand als dicker grauer Rahmen
+- **Hallenteilung**: Trennvorhänge bei 15 m und 30 m (gestrichelt, ein-/ausblendbar)
+- Option „nur ein Hallendrittel“ (15 × 27 m) als Ansicht
+- Hallenmaße in `config.js` änderbar, damit später die eigene Halle eingetragen werden kann
+
+---
+
+## 4. Spielfelder (Vorlagen)
+
+Linienbreite 5 cm. Jedes Feld ist eine **Gruppe**: als Ganzes verschieb- und um 90° drehbar, Farbe für das ganze Feld änderbar, nach „Gruppe auflösen“ auch einzelne Linien bearbeitbar.
+
+**Farbvorschlag (änderbar):** Handball blau · Basketball rot · Volleyball gelb/orange · Badminton grün · Hallenteilung grau gestrichelt
+
+### Handball 40 × 20 m
+- Seiten-, Tor- und Mittellinie
+- Torraumlinie (6 m): 3 m gerade Linie parallel zur Torlinie, an beiden Enden Viertelkreise mit r = 6 m um die Innenkante der Torpfosten
+- Freiwurflinie (9 m): gleiche Form mit r = 9 m, **gestrichelt** (15 cm Strich / 15 cm Lücke), endet an der Seitenlinie
+- 7-m-Linie: 1 m lang, 7 m vor dem Tor
+- Torwartgrenzlinie: 15 cm, 4 m vor dem Tor
+- Tor 3 m breit (als Gerät separat setzbar)
+- Platzierung: mittig in der Halle
+
+### Basketball 28 × 15 m (FIBA)
+- Seiten-, End- und Mittellinie, Mittelkreis r = 1,80 m
+- Zone: 4,90 m breit, 5,80 m tief (Endlinie bis Freiwurflinie)
+- Freiwurfkreis r = 1,80 m um die Mitte der Freiwurflinie
+- Dreipunktlinie: Bogen r = 6,75 m um den Korbmittelpunkt (1,575 m vor der Endlinie), seitlich gerade Linien 0,90 m innerhalb der Seitenlinie
+- No-Charge-Halbkreis r = 1,25 m
+- Platzierung: mittig in der Halle
+
+### Volleyball 18 × 9 m
+- Seiten-, Grund- und Mittellinie, Angriffslinien 3 m beiderseits der Mittellinie
+- Platzierung: **3 Felder quer**, je eines mittig in jedem Hallendrittel
+
+### Badminton 13,40 × 6,10 m
+- Außenlinien (Doppel), Einzel-Seitenlinien 0,46 m innen
+- Vordere Aufschlaglinie 1,98 m vom Netz
+- Hintere Aufschlaglinie Doppel 0,76 m vor der Grundlinie
+- Mittellinie von der vorderen Aufschlaglinie bis zur Grundlinie
+- Platzierung: **2 Felder quer pro Hallendrittel** (6 Felder gesamt)
+
+> Die Anordnung ist ein Vorschlag. Sie wird später an die echte Halle angepasst.
+
+**Sichtbarkeit:** Pro Sportart ein Schalter (ein-/ausblenden), damit das Bild für die Stunde übersichtlich bleibt.
+
+---
+
+## 5. Freie Linien
+
+- Werkzeug „Linie“: Start und Ende per Klick bzw. Antippen
+- Werkzeuge „Rechteck“ und „Kreis“ für eigene Markierungen
+- Eigenschaften: Farbe (Farbpalette mit 8 Hallenfarben + freie Auswahl), Breite, durchgezogen/gestrichelt
+- Endpunkte als große Ziehpunkte (Touch-tauglich)
+
+---
+
+## 6. Gerätekatalog (Grundausstattung)
+
+Draufsicht als vereinfachte, gut erkennbare Symbole mit Beschriftung. Maße sind **Richtwerte** und sollen später durch die Maße der eigenen Geräte ersetzt werden (alle in `equipment.js`).
+
+### Großgeräte
+| Gerät | Draufsicht (ca.) | Darstellung |
+|---|---|---|
+| Weichbodenmatte | 3,00 × 2,00 m | blaues Rechteck, abgerundet |
+| Turnmatte | 2,00 × 1,00 m | grünes/blaues Rechteck |
+| Langbank (Turnbank) | 3,00 × 0,30 m | Holzfarbe, mit Fußandeutung |
+| Sprungkasten | 1,50 × 0,80 m | trapezförmig, Holzfarbe, Teilanzahl beschriftbar |
+| Kastendeckel / Kastenoberteil | 1,40 × 0,40 m | Lederfarbe |
+| Bock | 0,60 × 0,40 m (Füße ca. 0,90 × 0,70 m) | Lederkörper mit vier Füßen |
+| Sprungbrett (Reuther) | 1,20 × 0,60 m | Keilform |
+| Minitrampolin | 1,20 × 1,20 m | Rahmen mit Sprungtuch |
+| Barren | 3,50 × 1,50 m | zwei Holme mit Gestell |
+| Reck | 2,40 m Stange + Abspannung | Linie mit Spannseilen |
+| Sprossenwand | 1,00 × 0,15 m | an der Wand, Leiterdarstellung |
+| Ringe / Taue | Ø 0,30 m | Deckengerät, Symbol mit Kreis |
+| Handballtor | 3,00 × 1,00 m | Tor mit Netzandeutung |
+| Kleinfeldtor | 1,20 × 0,60 m | wie Handballtor, kleiner |
+| Basketballkorb | Brett 1,80 m breit | an der Wand/Endlinie |
+| Netzpfosten mit Netz | variabel | zwei Pfosten + Netzlinie, Länge ziehbar |
+| Hochsprungständer | 2 × Ø 0,40 m | Paar mit Latte |
+
+### Kleingeräte
+| Gerät | Draufsicht (ca.) |
+|---|---|
+| Hütchen / Pylone | Ø 0,25 m |
+| Markierungsteller | Ø 0,20 m |
+| Reifen | Ø 0,75 m |
+| Ball | Ø 0,22 m |
+| Medizinball | Ø 0,30 m |
+| Sprungseil | 2,50 m (Linie) |
+| Stange / Slalomstange | Ø 0,10 m |
+
+**Funktionen für Geräte:**
+- Einfügen per Antippen in der Palette (erscheint in der Mitte des sichtbaren Bereichs) oder per Ziehen auf die Halle
+- Verschieben, Drehen (Einrasten in 15°-Schritten, mit Taste/Schalter abschaltbar), Skalieren
+- Option „Originalmaß“: setzt die Größe auf das Katalogmaß zurück
+- Beschriftung (z. B. „Station 3“), Farbe, Nummer
+- Duplizieren, Sperren, nach vorne/nach hinten
+
+---
+
+## 7. Bedienung Laptop und Tablet
+
+| Aktion | Laptop | Tablet |
+|---|---|---|
+| Auswählen | Klick | Antippen |
+| Verschieben | Ziehen | Ziehen mit einem Finger |
+| Drehen/Skalieren | Transformer-Griffe | **große Griffe (mind. 24 px)** |
+| Zoomen | Mausrad / Strg + Mausrad | Zwei-Finger-Pinch |
+| Ansicht verschieben | Leertaste + Ziehen oder mittlere Maustaste | Zwei-Finger-Ziehen |
+| Löschen | Entf | Mülleimer-Knopf |
+| Rückgängig/Wiederholen | Strg+Z / Strg+Y | Knöpfe in der Werkzeugleiste |
+| Duplizieren | Strg+D | Knopf |
+| Feinverschieben | Pfeiltasten (Shift = 1 m) | – |
+
+Wichtig:
+- **Jede Funktion muss über Knöpfe erreichbar sein**, nicht nur per Tastatur oder Rechtsklick
+- Keine Hover-Effekte als einzige Information
+- Knöpfe mindestens 44 × 44 px
+- Layout: Werkzeugleiste oben, Gerätepalette links (einklappbar), Eigenschaften rechts bzw. unten im Hochformat
+- Hoch- und Querformat am Tablet unterstützen
+- `touch-action: none` auf der Zeichenfläche, damit der Browser nicht selbst zoomt oder scrollt
+
+---
+
+## 8. Raster, Speichern, Export
+
+- Raster 0,5 m (ein-/ausblendbar), Einrasten optional
+- Maßstabsleiste (z. B. „5 m“) unten links
+- Ebenen: **Hallenlinien** (sperrbar, damit beim Geräteaufbau nichts verrutscht) und **Geräte**
+- Undo/Redo mit mindestens 50 Schritten
+- Speichern als `.json` (Dateiname mit Datum und Titel), Laden per Dateiauswahl
+- Autosave in `localStorage` (mit try/catch)
+- Titelfeld für den Aufbau (z. B. „Klasse 5 – Gerätelandschaft Springen“)
+- Export als PNG und Druckansicht (Querformat A4, mit Titel)
+
+---
+
+## 9. Umsetzungsschritte für Claude Code
+
+Jeder Schritt wird einzeln beauftragt, getestet (Laptop **und** Tablet) und erst dann folgt der nächste.
+
+**Schritt 1 – Grundgerüst** ✅
+Ordnerstruktur, `index.html`, Konva lokal eingebunden, Halle 27 × 45 m mit Wand und Hallenteilung, Zoom und Verschieben der Ansicht (Maus + Touch), Maßstabsleiste.
+*Fertig, wenn:* Die Halle füllt den Bildschirm, lässt sich zoomen und verschieben – am Laptop und am Tablet.
+
+**Schritt 2 – Spielfelder** ✅
+`fields.js` mit allen vier Feldern nach Abschnitt 4, Gruppen, Sichtbarkeitsschalter pro Sportart, Standardfarben.
+*Fertig, wenn:* Alle Felder liegen maßstabsgetreu richtig und lassen sich einzeln ein-/ausblenden.
+
+**Schritt 3 – Linien bearbeiten** ✅
+Auswahl, Farbe/Breite/Strichart ändern, verschieben, löschen, Gruppe auflösen, freie Linien/Rechtecke/Kreise zeichnen, Ebene „Hallenlinien“ sperren.
+*Fertig, wenn:* Jede Linie per Touch auswählbar und änderbar ist.
+
+**Schritt 4 – Geräte** ✅
+`equipment.js` mit dem Katalog aus Abschnitt 6, Gerätepalette, Einfügen, Transformer (Verschieben, Drehen, Skalieren), Beschriftung, Duplizieren.
+*Fertig, wenn:* Eine Gerätelandschaft mit 10 Geräten lässt sich am Tablet flüssig aufbauen.
+
+**Schritt 5 – Komfort** ✅
+Undo/Redo, Raster und Einrasten, Tastenkürzel, Eigenschaften-Panel, Hoch-/Querformat.
+
+**Schritt 6 – Speichern und Export** ✅
+JSON speichern/laden, Autosave, PNG-Export, Druckansicht.
+
+**Später (Ideen):** eigene Hallenmaße per Formular, eigene Gerätegrafiken (SVG/PNG) hochladen, Stationskarten drucken, mehrere Aufbauten als Ablauf einer Stunde, Laufwege als Pfeile.
+
+---
+
+## 10. Startprompt für Claude Code
+
+> Lies `CLAUDE.md`. Wir bauen einen browserbasierten Hallenplaner für Sportstunden als reine HTML/JS-Anwendung ohne Build-Tool, mit Konva.js lokal in `lib/`, klassischen Script-Tags (keine ES-Module), Bedienung per Maus und Touch. Setze jetzt nur **Schritt 1** um: Ordnerstruktur, Halle 27 × 45 m mit Hallenteilung bei 15 m und 30 m, Zoom und Verschieben der Ansicht per Mausrad/Pinch, Maßstabsleiste. Alle Maße intern in Metern. Zeig mir danach, wie ich es teste.
+
+Für jeden weiteren Schritt: „Setze jetzt Schritt X aus `CLAUDE.md` um.“
+
+---
+
+## 11. Offene Punkte (von Marc zu liefern)
+
+- [ ] Echte Maße der eigenen Halle (falls nicht 27 × 45 m)
+- [ ] Tatsächliche Linienfarben in der eigenen Halle
+- [ ] Maße der vorhandenen Geräte (vor allem Kasten, Bock, Barren, Bänke)
+- [ ] Fehlende Geräte ergänzen (z. B. Rollbretter, Pedalos, Turnkästen in Sondergröße)
+- [ ] Gewünschter Stil der Gerätesymbole: schlicht oder detailliert

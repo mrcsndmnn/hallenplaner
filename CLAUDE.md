@@ -1,0 +1,39 @@
+# Hinweise für Claude – Hallenplaner
+
+Browserbasierter Editor zum Planen von Geräteaufbauten in der Sporthalle (Laptop mit Maus/Tastatur und Tablet mit Touch).
+Der vollständige Bauplan steht in [BAUPLAN.md](BAUPLAN.md).
+
+## Feste technische Regeln
+
+- Reines HTML + CSS + JavaScript, **kein Build-Tool**, keine Abhängigkeiten außer `lib/konva.min.js` (Konva 9, lokal).
+- **Klassische `<script>`-Tags, keine ES-Module** – die App muss per Doppelklick auf `index.html` (file://) offline laufen.
+- Alle Maße intern in **Metern**. Die Stage-Skalierung ist „Pixel pro Meter“ (inkl. Zoom).
+- Alle Module hängen an `window.HP` (`HP.config`, `HP.fields`, `HP.equipment`, `HP.state`, `HP.editor`, `HP.ui`).
+- Jede Funktion muss auch über Knöpfe erreichbar sein (Tablet), Knöpfe mindestens 44 × 44 px, Griffe mindestens 24 px.
+
+## Dateien
+
+| Datei | Inhalt |
+|---|---|
+| `js/config.js` | Hallenmaße, Hallenteilung, Farben, Raster, Speicher-Schlüssel |
+| `js/fields.js` | Feldgeometrien (Handball, Basketball, Volleyball, Badminton) und Standard-Anordnung |
+| `js/equipment.js` | Gerätekatalog (Maße, Farben, Zeichenfunktionen) |
+| `js/state.js` | Datenmodell, Undo/Redo (100 Schritte), Autosave in `localStorage`, Laden/Speichern |
+| `js/editor.js` | Konva-Stage, Zoom/Pan/Pinch, Auswahl, Transformer, Raster/Einrasten, Zeichenwerkzeuge, PNG-Export |
+| `js/ui.js` | Werkzeugleiste, Gerätepalette, Eigenschaften-Panel, Tastenkürzel, Druckansicht |
+| `js/app.js` | Start und Verdrahtung |
+
+## Datenmodell (`HP.state.doc`)
+
+`{ app, version, title, hall, settings, items[] }` – jedes Element in `items` hat `id` und `type`:
+
+- `field`: `sport, x, y, rotation, color, width` (Linien werden aus `fields.js` erzeugt)
+- `line`: `x1, y1, x2, y2, color, width, dash` · `rect`: `x, y, w, h, rotation, …` · `circle`: `x, y, r, …` · `arc`: `x, y, r, start, end, rotation, …`
+- `equip`: `kind, x, y, w, h, rotation, color, label, number, parts`
+- optional: `sport` (bei aufgelösten Feldlinien), `locked`
+
+Jede Änderung an Elementen läuft über `HP.state.change(fn)` (erzeugt einen Undo-Schritt); danach zeichnet der Editor neu.
+
+## Stand
+
+Schritte 1–6 aus dem Bauplan sind umgesetzt. Offene Punkte und Ideen: siehe Abschnitte 9 („Später“) und 11 in `BAUPLAN.md`.

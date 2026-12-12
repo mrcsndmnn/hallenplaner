@@ -1,0 +1,382 @@
+// Hallenplaner – Werkzeugleiste, Gerätepalette, Eigenschaften-Panel, Tastenkürzel
+(function () {
+  var C = HP.config, S = HP.state, E = HP.editor;
+  var $ = function (s) { return document.querySelector(s); };
+  var icons = {};
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+  }
+  function fmt(v, d) { return (Math.round(v * Math.pow(10, d)) / Math.pow(10, d)).toString().replace('.', ','); }
+  function num(s) { var v = parseFloat(String(s).replace(',', '.')); return isNaN(v) ? null : v; }
+
+  // ---------------------------------------------------------------- Gerätesymbole
+  function renderIcons() {
+    var box = document.createElement('div');
+    box.style.cssText = 'position:absolute;left:-9999px;top:0;width:128px;height:88px';
+    document.body.appendChild(box);
+    var st = new Konva.Stage({ container: box, width: 128, height: 88 });
+    var layer = new Konva.Layer();
+    st.add(layer);
+    HP.equipment.list.forEach(function (d) {
+      layer.destroyChildren();
+      var s = Math.min(112 / d.w, 72 / d.h, 160);
+      var g = new Konva.Group({ x: 64, y: 44, scaleX: s, scaleY: s });
+      HP.equipment.drawInto(g, { kind: d.id, w: d.w, h: d.h, color: d.color, parts: d.parts });
+      layer.add(g);
+      layer.draw();
+      icons[d.id] = st.toDataURL({ pixelRatio: 1 });
+    });
+    st.destroy();
+    box.remove();
+  }
+
+  function buildPalette() {
+    var html = '';
+    ['gross', 'klein'].forEach(function (cat) {
+      html += '<h2>' + HP.equipment.groups[cat] + '</h2><div class="equip-grid">';
+      HP.equipment.list.filter(function (d) { return d.cat === cat; }).forEach(function (d) {
+        var size = d.round ? 'Ø ' + fmt(d.w, 2) + ' m' : fmt(d.w, 2) + ' × ' + fmt(d.h, 2) + ' m';
+        html += '<button class="equip" data-kind="' + d.id + '" title="' + esc(d.name) + ' einfügen"><img src="' + icons[d.id] + '" alt=""><span>' + esc(d.name) + '</span><small>' + size + '</small></button>';
+      });
+      html += '</div>';
+    });
+    $('#equip-palette').innerHTML = html;
+
+    // Antippen = einfügen in der Mitte, Ziehen auf die Halle = dort einfügen
+    var ghost = $('#drag-ghost'), gimg = ghost.querySelector('img');
+    Array.prototype.forEach.call(document.querySelectorAll('.equip'), function (btn) {
+      var start = null, dragging = false;
+      btn.addEventListener('pointerdown', function (e) {
+        if (e.button !== 0) return;
+        start = { x: e.clientX, y: e.clientY, id: e.pointerId };
+        dragging = false;
+      });
+      btn.addEventListener('pointermove', function (e) {
+        if (!start || e.pointerId !== start.id) return;
+        var dx = e.clientX - start.x, dy = e.clientY - start.y;
+        if (!dragging && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+          dragging = true;
+          try { btn.setPointerCapture(e.pointerId); } catch (x) { /* */ }
+          gimg.src = icons[btn.dataset.kind];
+          ghost.hidden = false;
+        }
+        if (dragging) { ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px'; }
+      });
+      function end(e) {
+        if (!start || e.pointerId !== start.id) return;
+        var kind = btn.dataset.kind;
+        if (dragging) {
+          ghost.hidden = true;
+          if (e.type === 'pointerup' && E.isOverStage(e.clientX, e.clientY)) E.insertEquipment(kind, E.toWorld(e.clientX, e.clientY));
+        } else if (e.type === 'pointerup') {
+          E.insertEquipment(kind);
+        }
+        start = null; dragging = false;
+      }
+      btn.addEventListener('pointerup', end);
+      btn.addEventListener('pointercancel', end);
+      btn.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); E.insertEquipment(btn.dataset.kind); } });
+    });
+  }
+
+  // ---------------------------------------------------------------- Sportarten
+  function buildSportToggles() {
+    var st = S.doc.settings, html = '';
+    HP.fields.sports.forEach(function (sp) {
+      html += '<button class="chip" data-sport="' + sp + '" aria-pressed="' + (st.sports[sp] !== false) + '"><span class="dot" style="background:' + C.sportColors[sp] + '"></span>' + C.sportNames[sp] + '</button>';
+    });
+    html += '<button class="chip" data-sport="dividers" aria-pressed="' + !!st.dividers + '"><span class="dot" style="background:' + C.dividerColor + '"></span>Hallenteilung</button>';
+    $('#sport-toggles').innerHTML = html;
+  }
+
+  // ---------------------------------------------------------------- Eigenschaften
+  function swatches(current, key) {
+    var h = '<div class="swatches">';
+    C.palette.forEach(function (c) {
+      h += '<button class="sw' + (String(current).toLowerCase() === c ? ' on' : '') + '" data-color="' + c + '" data-key="' + key + '" style="background:' + c + '" aria-label="Farbe ' + c + '"></button>';
+    });
+    h += '<label class="sw-free" title="Freie Farbe"><input type="color" data-key="' + key + '" value="' + esc(current || '#000000') + '" style="opacity:0;width:100%;height:100%;cursor:pointer" aria-label="Freie Farbe"></label></div>';
+    return h;
+  }
+  function strokeControls(width, dash) {
+    return '<div class="row2"><label class="field-row">Linienbreite (cm)<input type="number" data-key="width" min="1" max="100" step="1" value="' + Math.round(width * 100) + '"></label>' +
+      '<div class="field-row">Strichart<div class="seg"><button data-dash="0" aria-pressed="' + !dash + '">───</button><button data-dash="1" aria-pressed="' + !!dash + '">- - -</button></div></div></div>';
+  }
+
+  var TYPE_NAMES = { line: 'Linie', rect: 'Rechteck', circle: 'Kreis', arc: 'Bogen' };
+
+  function buildProps() {
+    var p = $('#props'), it = E.selected(), h = '';
+    var focusKey = document.activeElement && p.contains(document.activeElement) ? document.activeElement.getAttribute('data-key') : null;
+    if (!it) {
+      var ds = E.drawStyle;
+      h += '<h2>Eigenschaften</h2><p class="hint">Nichts ausgewählt. Linie, Gerät oder Feld antippen, um es zu bearbeiten.</p>';
+      h += '<h2>Neue Linien und Formen</h2>' + swatches(ds.color, 'draw-color') +
+        '<div class="row2" style="margin-top:8px"><label class="field-row">Linienbreite (cm)<input type="number" data-key="draw-width" min="1" max="100" step="1" value="' + Math.round(ds.width * 100) + '"></label>' +
+        '<div class="field-row">Strichart<div class="seg"><button data-drawdash="0" aria-pressed="' + !ds.dash + '">───</button><button data-drawdash="1" aria-pressed="' + !!ds.dash + '">- - -</button></div></div></div>';
+      h += '<h2>Bedienung</h2><p class="hint">Ansicht verschieben: freie Fläche ziehen, Leertaste + Ziehen oder mittlere Maustaste. Zwei Finger am Tablet.<br>' +
+        'Zoomen: Mausrad oder Zwei-Finger-Pinch.<br>Feinverschieben: Pfeiltasten (mit Umschalt 1 m).<br>Alt beim Drehen: ohne 15°-Raster.</p>';
+      p.innerHTML = h;
+      restoreFocus(focusKey);
+      return;
+    }
+    var name;
+    if (it.type === 'equip') name = (HP.equipment.get(it.kind) || {}).name || 'Gerät';
+    else if (it.type === 'field') name = C.sportNames[it.sport] + 'feld';
+    else name = TYPE_NAMES[it.type] + (it.sport ? ' (' + C.sportNames[it.sport] + ')' : '');
+    h += '<div class="item-name">' + esc(name) + (it.locked ? ' 🔒' : '') + '</div>';
+
+    h += '<h2>Farbe</h2>' + swatches(it.color, 'color');
+
+    if (it.type === 'equip') {
+      h += '<h2>Beschriftung</h2><label class="field-row">Text (z. B. „Station 3“)<input type="text" data-key="label" value="' + esc(it.label || '') + '"></label>';
+      h += '<div class="row2"><label class="field-row">Nummer<input type="text" data-key="number" maxlength="4" value="' + esc(it.number || '') + '"></label>';
+      if (it.kind === 'kasten') h += '<label class="field-row">Kastenteile<input type="number" data-key="parts" min="1" max="8" step="1" value="' + esc(it.parts || '') + '"></label>';
+      h += '</div>';
+      var def = HP.equipment.get(it.kind);
+      h += '<h2>Größe und Lage</h2>';
+      if (def && def.round) {
+        h += '<div class="row2"><label class="field-row">Durchmesser (m)<input type="number" data-key="diam" min="0.05" step="0.05" value="' + fmt(it.w, 2).replace(',', '.') + '"></label>';
+      } else {
+        h += '<div class="row2"><label class="field-row">Länge (m)<input type="number" data-key="w" min="0.05" step="0.05" value="' + String(Math.round(it.w * 100) / 100) + '"></label>' +
+          '<label class="field-row">Breite (m)<input type="number" data-key="h" min="0.05" step="0.05" value="' + String(Math.round(it.h * 100) / 100) + '"></label></div><div class="row2">';
+      }
+      h += '<label class="field-row">Drehung (°)<input type="number" data-key="rotation" step="15" value="' + Math.round(it.rotation || 0) + '"></label></div>';
+      h += '<button class="act wide" data-act="resetSize"' + (it.locked ? ' disabled' : '') + '>Originalmaß (' + fmt(def.w, 2) + (def.round ? ' m Ø' : ' × ' + fmt(def.h, 2) + ' m') + ')</button>';
+    } else if (it.type === 'field') {
+      h += '<label class="field-row" style="margin-top:8px">Linienbreite (cm)<input type="number" data-key="width" min="1" max="50" step="1" value="' + Math.round((it.width || C.lineWidth) * 100) + '"></label>';
+      h += '<p class="hint">Das Feld lässt sich als Ganzes verschieben und in 90°-Schritten drehen. „Gruppe auflösen“ macht jede Linie einzeln bearbeitbar.</p>';
+    } else {
+      h += '<div style="margin-top:8px">' + strokeControls(it.width, it.dash) + '</div>';
+      if (it.type === 'rect') {
+        h += '<div class="row2"><label class="field-row">Länge (m)<input type="number" data-key="w" min="0.05" step="0.1" value="' + String(Math.round(it.w * 100) / 100) + '"></label>' +
+          '<label class="field-row">Breite (m)<input type="number" data-key="h" min="0.05" step="0.1" value="' + String(Math.round(it.h * 100) / 100) + '"></label></div>';
+      } else if (it.type === 'circle') {
+        h += '<label class="field-row">Radius (m)<input type="number" data-key="r" min="0.05" step="0.1" value="' + String(Math.round(it.r * 100) / 100) + '"></label>';
+      } else if (it.type === 'line') {
+        h += '<p class="hint">Länge: ' + fmt(Math.hypot(it.x2 - it.x1, it.y2 - it.y1), 2) + ' m · Endpunkte ziehen zum Ändern.</p>';
+      }
+    }
+
+    var lk = it.locked ? ' disabled' : '';
+    h += '<div class="actions">';
+    if (it.type !== 'circle') h += '<button class="act" data-act="rotate"' + lk + '>⟳ 90° drehen</button>';
+    h += '<button class="act" data-act="duplicate">⧉ Duplizieren</button>';
+    h += '<button class="act" data-act="front">⬆ Nach vorne</button>';
+    h += '<button class="act" data-act="back">⬇ Nach hinten</button>';
+    h += '<button class="act" data-act="lock">' + (it.locked ? '🔓 Entsperren' : '🔒 Sperren') + '</button>';
+    if (it.type === 'field') h += '<button class="act" data-act="ungroup"' + lk + '>Gruppe auflösen</button>';
+    h += '<button class="act danger" data-act="delete"' + lk + '>🗑 Löschen</button>';
+    h += '</div>';
+    p.innerHTML = h;
+    restoreFocus(focusKey);
+  }
+
+  function restoreFocus(key) {
+    if (!key) return;
+    var el = $('#props [data-key="' + key + '"]');
+    if (el && el.type !== 'color') el.focus();
+  }
+
+  function onPropsInput(e) {
+    var el = e.target, key = el.getAttribute('data-key');
+    if (!key) return;
+    var it = E.selected();
+    if (key === 'draw-width') { var dw = num(el.value); if (dw) E.drawStyle.width = Math.max(0.01, dw / 100); return; }
+    if (key === 'draw-color') { E.drawStyle.color = el.value; buildProps(); return; }
+    if (!it) return;
+    if (key === 'color') { E.update({ color: el.value }); return; }
+    if (key === 'label' || key === 'number') { E.update(key === 'label' ? { label: el.value } : { number: el.value }); return; }
+    var v = num(el.value);
+    if (v === null) return;
+    if (key === 'width') E.update({ width: Math.max(0.01, v / 100) });
+    else if (key === 'w' || key === 'h' || key === 'r') { var o = {}; o[key] = Math.max(0.05, v); E.update(o); }
+    else if (key === 'diam') E.update({ w: Math.max(0.05, v), h: Math.max(0.05, v) });
+    else if (key === 'rotation') E.update({ rotation: ((v % 360) + 360) % 360 });
+    else if (key === 'parts') E.update({ parts: Math.max(1, Math.min(8, Math.round(v))) });
+  }
+
+  function bindProps() {
+    var p = $('#props');
+    p.addEventListener('change', onPropsInput);
+    p.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur(); });
+    p.addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.color) {
+        if (b.dataset.key === 'draw-color') { E.drawStyle.color = b.dataset.color; buildProps(); }
+        else E.update({ color: b.dataset.color });
+        return;
+      }
+      if (b.dataset.dash !== undefined) { E.update({ dash: b.dataset.dash === '1' }); return; }
+      if (b.dataset.drawdash !== undefined) { E.drawStyle.dash = b.dataset.drawdash === '1'; buildProps(); return; }
+      var a = b.dataset.act;
+      if (a === 'rotate') E.rotateSelected(90);
+      else if (a === 'duplicate') E.duplicateSelected();
+      else if (a === 'front') E.order('front');
+      else if (a === 'back') E.order('back');
+      else if (a === 'lock') E.toggleLock();
+      else if (a === 'ungroup') E.ungroup();
+      else if (a === 'delete') E.removeSelected();
+      else if (a === 'resetSize') E.resetSize();
+    });
+  }
+
+  // ---------------------------------------------------------------- Werkzeugleiste
+  function refreshToolbar() {
+    var st = S.doc.settings, it = E.selected();
+    $('#btn-undo').disabled = !S.canUndo();
+    $('#btn-redo').disabled = !S.canRedo();
+    $('#btn-dup').disabled = !it;
+    $('#btn-del').disabled = !it || !!it.locked;
+    $('#btn-rot').disabled = !it || !!it.locked || it.type === 'circle';
+    $('#tg-grid').setAttribute('aria-pressed', !!st.grid);
+    $('#tg-snap').setAttribute('aria-pressed', !!st.snap);
+    $('#tg-rot').setAttribute('aria-pressed', !!st.rotationSnap);
+    $('#tg-lock').setAttribute('aria-pressed', !!st.lockLines);
+    Array.prototype.forEach.call(document.querySelectorAll('.tool'), function (b) { b.classList.toggle('active', b.dataset.tool === E.tool()); });
+    $('#region').value = st.region || 'all';
+    var hint = $('#tool-hint'), t = E.tool();
+    if (t === 'select') { hint.hidden = true; }
+    else {
+      hint.hidden = false;
+      hint.textContent = t === 'line' ? 'Linie: Startpunkt und Endpunkt antippen (oder ziehen) · Esc bricht ab'
+        : t === 'rect' ? 'Rechteck: zwei gegenüberliegende Ecken antippen (oder ziehen)'
+          : 'Kreis: Mittelpunkt und einen Randpunkt antippen (oder ziehen)';
+    }
+  }
+
+  function updateScaleBar() {
+    var s = E.getScale(), steps = [0.5, 1, 2, 5, 10, 20], len = steps[steps.length - 1];
+    for (var i = 0; i < steps.length; i++) { if (steps[i] * s >= 60) { len = steps[i]; break; } }
+    $('#scalebar .bar').style.width = Math.round(len * s) + 'px';
+    $('#scalebar .txt').textContent = fmt(len, 1) + ' m';
+  }
+
+  function download(url, name) {
+    var a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  function saveJSON() {
+    var blob = new Blob([S.exportJSON()], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    download(url, S.fileName('json'));
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+
+  function exportPNG() { download(E.exportPNG(3), S.fileName('png')); }
+
+  function printView() {
+    var url = E.exportPNG(2, { title: '' });
+    $('#print-title').textContent = S.doc.title || 'Hallenaufbau';
+    var img = $('#print-img');
+    img.onload = function () { img.onload = null; window.print(); };
+    img.src = url;
+  }
+
+  function bindToolbar() {
+    $('#btn-palette').addEventListener('click', function () {
+      $('#app').classList.toggle('palette-closed');
+      $('#btn-palette').setAttribute('aria-pressed', !$('#app').classList.contains('palette-closed'));
+    });
+    $('#btn-new').addEventListener('click', function () {
+      if (window.confirm('Neuen Aufbau beginnen? Der aktuelle Aufbau wird verworfen (vorher speichern!).')) { E.select(null); S.reset(); }
+    });
+    $('#btn-open').addEventListener('click', function () { $('#file-input').click(); });
+    $('#file-input').addEventListener('change', function (e) {
+      var f = e.target.files && e.target.files[0];
+      if (!f) return;
+      var r = new FileReader();
+      r.onload = function () {
+        try { E.select(null); S.load(JSON.parse(r.result)); }
+        catch (err) { window.alert('Die Datei konnte nicht geladen werden: ' + err.message); }
+        e.target.value = '';
+      };
+      r.readAsText(f);
+    });
+    $('#btn-save').addEventListener('click', saveJSON);
+    $('#btn-png').addEventListener('click', exportPNG);
+    $('#btn-print').addEventListener('click', printView);
+    $('#title').addEventListener('input', function (e) { S.setTitle(e.target.value); });
+
+    Array.prototype.forEach.call(document.querySelectorAll('.tool'), function (b) {
+      b.addEventListener('click', function () { E.setTool(b.dataset.tool); });
+    });
+    $('#btn-undo').addEventListener('click', function () { S.undo(); });
+    $('#btn-redo').addEventListener('click', function () { S.redo(); });
+    $('#btn-dup').addEventListener('click', function () { E.duplicateSelected(); });
+    $('#btn-rot').addEventListener('click', function () { E.rotateSelected(90); });
+    $('#btn-del').addEventListener('click', function () { E.removeSelected(); });
+    $('#tg-grid').addEventListener('click', function () { S.setting('grid', !S.doc.settings.grid); });
+    $('#tg-snap').addEventListener('click', function () { S.setting('snap', !S.doc.settings.snap); });
+    $('#tg-rot').addEventListener('click', function () { S.setting('rotationSnap', !S.doc.settings.rotationSnap); });
+    $('#tg-lock').addEventListener('click', function () { S.setting('lockLines', !S.doc.settings.lockLines); });
+    $('#btn-zin').addEventListener('click', function () { E.zoomBy(1.25); });
+    $('#btn-zout').addEventListener('click', function () { E.zoomBy(0.8); });
+    $('#btn-fit').addEventListener('click', function () { E.fit(); });
+    $('#region').addEventListener('change', function (e) { S.setting('region', e.target.value); E.fit(); });
+    $('#sport-toggles').addEventListener('click', function (e) {
+      var b = e.target.closest('.chip');
+      if (!b) return;
+      var sp = b.dataset.sport;
+      if (sp === 'dividers') S.setting('dividers', !S.doc.settings.dividers);
+      else S.setSport(sp, S.doc.settings.sports[sp] === false);
+    });
+  }
+
+  // ---------------------------------------------------------------- Tastatur
+  function bindKeys() {
+    window.addEventListener('keydown', function (e) {
+      var tag = (e.target.tagName || '').toUpperCase();
+      var typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+      var mod = e.ctrlKey || e.metaKey, k = e.key;
+      if (mod && (k === 's' || k === 'S')) { e.preventDefault(); saveJSON(); return; }
+      if (typing) { if (k === 'Escape') e.target.blur(); return; }
+      if (mod && (k === 'z' || k === 'Z')) { e.preventDefault(); if (e.shiftKey) S.redo(); else S.undo(); return; }
+      if (mod && (k === 'y' || k === 'Y')) { e.preventDefault(); S.redo(); return; }
+      if (mod && (k === 'd' || k === 'D')) { e.preventDefault(); E.duplicateSelected(); return; }
+      if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); E.removeSelected(); return; }
+      if (k === 'Escape') { E.cancelDraft(); E.setTool('select'); E.select(null); return; }
+      if (k === ' ') { e.preventDefault(); if (!e.repeat) E.setSpace(true); return; }
+      if (k === 'Alt') { e.preventDefault(); E.setNoRotationSnap(true); return; }
+      if (k.indexOf('Arrow') === 0 && E.selected()) {
+        e.preventDefault();
+        var d = e.shiftKey ? 1 : 0.1;
+        E.nudge(k === 'ArrowLeft' ? -d : k === 'ArrowRight' ? d : 0, k === 'ArrowUp' ? -d : k === 'ArrowDown' ? d : 0);
+        return;
+      }
+      if (!mod && (k === '+' || k === '=')) { E.zoomBy(1.25); return; }
+      if (!mod && k === '-') { E.zoomBy(0.8); return; }
+      if (!mod && k === '0') { E.fit(); return; }
+    });
+    window.addEventListener('keyup', function (e) {
+      if (e.key === ' ') E.setSpace(false);
+      if (e.key === 'Alt') E.setNoRotationSnap(false);
+    });
+    window.addEventListener('blur', function () { E.setSpace(false); E.setNoRotationSnap(false); });
+  }
+
+  HP.ui = {
+    init: function () {
+      renderIcons();
+      buildPalette();
+      buildSportToggles();
+      bindToolbar();
+      bindProps();
+      bindKeys();
+      $('#title').value = S.doc.title || '';
+      if (window.matchMedia && window.matchMedia('(orientation: portrait) and (max-width: 1100px)').matches) $('#app').classList.add('palette-closed');
+      $('#btn-palette').setAttribute('aria-pressed', !$('#app').classList.contains('palette-closed'));
+      buildProps();
+      refreshToolbar();
+    },
+    refresh: function () { buildProps(); refreshToolbar(); },
+    refreshToolbar: refreshToolbar,
+    sportToggles: buildSportToggles,
+    scaleBar: updateScaleBar,
+    loaded: function () { $('#title').value = S.doc.title || ''; buildSportToggles(); }
+  };
+})();
