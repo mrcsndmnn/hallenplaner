@@ -1,0 +1,3 @@
+# Hallenplaner – bitte nicht indizieren oder sammeln
+User-agent: *
+Disallow: /
