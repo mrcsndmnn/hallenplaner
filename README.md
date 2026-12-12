@@ -13,7 +13,7 @@ Browserbasierter Editor zum Planen von Geräteaufbauten in der Sporthalle – f�
 - Felder verschieben, um 90° drehen, umfärben, „Gruppe auflösen“ für einzelne Linien
 - Eigene Linien, Rechtecke und Kreise (Farbe, Breite, gestrichelt)
 - 28 Geräte (Groß- und Kleingeräte, u. a. Langbank umgedreht, Kastenmittelteil, Kastenoberteil umgedreht): einfügen per Antippen oder Ziehen, verschieben, drehen (15°-Schritte), skalieren, Originalmaß, Beschriftung, Nummer, Duplizieren, Sperren, Reihenfolge
-- Raster 0,5 m mit Einrasten, Maßstabsleiste, Ebene „Hallenlinien“ sperrbar
+- Raster 0,5 m mit Einrasten, Maßstabsleiste, Maßlineale an den Hallenrändern und Anzeige des Hallentyps, Ebene „Hallenlinien“ sperrbar
 - Rückgängig/Wiederholen, automatisches Zwischenspeichern im Browser
 - Speichern/Öffnen als `.json`, Export als PNG, Druckansicht (A4 quer)
 - **3D-Ansicht** (Knopf „3D“): Halle und Geräte räumlich, drehen/zoomen/verschieben, Ansichten „Schräg“, „Von oben“, „Tribüne“ und **Schülerblick** auf Augenhöhe; Höhe je Gerät einstellbar; Bild und Druck auch aus 3D

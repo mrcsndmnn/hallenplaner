@@ -109,6 +109,7 @@
       gridGroup.add(new Konva.Line({ points: [0, v, L, v], stroke: isMajor(v) ? 'rgba(80,60,20,0.22)' : 'rgba(80,60,20,0.09)', strokeWidth: 1, strokeScaleEnabled: false }));
     }
     hallLayer.add(gridGroup);
+    hallLayer.add(buildRulers());
 
     // Hallenteilung (Trennvorhänge) – liegt über den Spielfeldern
     dividerGroup = new Konva.Group();
@@ -122,14 +123,45 @@
   }
   function isMajor(v) { var m = C.gridMajor; return Math.abs(v / m - Math.round(v / m)) < 1e-6; }
 
+  var RULER = 1.8;   // Platz für die Maßlineale oben und links (m)
+
+  // Maßlineale außen an der Hallenwand: Striche je Meter, Zahlen alle 5 m, Gesamtmaß am Ende
+  function buildRulers() {
+    var g = new Konva.Group(), L = hallL(), W = hallW(), wall = C.hall.wall;
+    var col = '#374151', y0 = -wall - 0.15, x0 = -wall - 0.15, fs = 0.55;
+    function tick(pts) { g.add(new Konva.Line({ points: pts, stroke: col, strokeWidth: 1, strokeScaleEnabled: false })); }
+    function txt(t, x, y, align, bold) {
+      var k = new Konva.Text({ x: x, y: y, text: t, fontSize: fs, fontStyle: bold ? 'bold' : 'normal', fontFamily: 'system-ui, sans-serif', fill: col });
+      if (align === 'center') k.offsetX(k.width() / 2);
+      if (align === 'right') k.offsetX(k.width());
+      g.add(k);
+    }
+    tick([0, y0, L, y0]);
+    for (var x = 0; x <= L + 1e-6; x += 1) {
+      var big = Math.abs(x % 5) < 1e-6 || Math.abs(x - L) < 1e-6;
+      tick([x, y0, x, y0 - (big ? 0.4 : 0.2)]);
+      if (big && x > 0 && L - x > 1.5) txt(String(x), x, y0 - 0.45 - fs, 'center');
+    }
+    txt('0', 0, y0 - 0.45 - fs, 'center');
+    txt(String(L).replace('.', ',') + ' m', L, y0 - 0.45 - fs, 'center', true);
+    tick([x0, 0, x0, W]);
+    for (var y = 0; y <= W + 1e-6; y += 1) {
+      var big2 = Math.abs(y % 5) < 1e-6 || Math.abs(y - W) < 1e-6;
+      tick([x0, y, x0 - (big2 ? 0.4 : 0.2), y]);
+      if (big2 && y > 0 && W - y > 1.5) txt(String(y), x0 - 0.45, y - fs / 2, 'right');
+    }
+    txt(String(W).replace('.', ',') + ' m', x0 - 0.45, W - fs / 2, 'right', true);
+    return g;
+  }
+
   function regionBounds(region) {
     var wall = C.hall.wall, L = hallL(), W = hallW();
     if (region && region !== 'all') {
       var b = [0].concat(C.dividers, [L]);
       var i = parseInt(region, 10) - 1;
-      if (i >= 0 && i < b.length - 1) return { x: b[i] - 0.3, y: -wall, width: b[i + 1] - b[i] + 0.6, height: W + 2 * wall };
+      if (i >= 0 && i < b.length - 1) return { x: b[i] - 0.3, y: -wall - RULER, width: b[i + 1] - b[i] + 0.6, height: W + 2 * wall + RULER };
     }
-    return { x: -wall, y: -wall, width: L + 2 * wall, height: W + 2 * wall };
+    return { x: -wall - RULER, y: -wall - RULER, width: L + 2 * wall + RULER, height: W + 2 * wall + RULER };
   }
 
   function applySettings() {

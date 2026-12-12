@@ -248,6 +248,10 @@
     $('#tg-lock').setAttribute('aria-pressed', !!st.lockLines);
     Array.prototype.forEach.call(document.querySelectorAll('.tool'), function (b) { b.classList.toggle('active', b.dataset.tool === E.tool()); });
     $('#region').value = S.hallType() === 'einfach' ? 'einfach' : (st.region || 'all');
+    var ht = C.hallTypes[S.hallType()] || C.hallTypes.dreifach, fm = function (v) { return String(v).replace('.', ','); };
+    var badge = ht.name + ' · ' + fm(ht.length) + ' × ' + fm(ht.width) + ' m';
+    if (S.hallType() === 'dreifach' && st.region && st.region !== 'all') badge += ' · Ansicht: Hallendrittel ' + st.region + ' (15 × 27 m)';
+    $('#hall-badge').textContent = badge;
     var hint = $('#tool-hint'), t = E.tool();
     if (t === 'select') { hint.hidden = true; }
     else {
