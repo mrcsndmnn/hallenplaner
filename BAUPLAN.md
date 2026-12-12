@@ -2,7 +2,7 @@
 
 Browserbasierter Editor zum Planen von Geräteaufbauten in der Sporthalle.
 Zielgeräte: **Laptop (Maus + Tastatur)** und **Tablet (Touch)**.
-Stand: Dezember 2026 · Status: Prototyp gebaut (Schritte 1–6 umgesetzt)
+Stand: Dezember 2026 · Status: Prototyp gebaut (Schritte 1–9 umgesetzt, inkl. 3D-Ansicht)
 
 ---
 
@@ -36,12 +36,14 @@ hallenplaner/
 ├── index.html
 ├── css/style.css
 ├── lib/konva.min.js
+├── lib/three.min.js
 ├── js/
 │   ├── config.js       // Hallenmaße, Farben, Raster
 │   ├── fields.js       // Feldgeometrien (Handball, Volleyball, Basketball, Badminton)
 │   ├── equipment.js    // Gerätekatalog mit Maßen und Zeichenfunktionen
 │   ├── state.js        // Datenmodell, Undo/Redo, Speichern/Laden
 │   ├── editor.js       // Auswahl, Transformer, Raster, Einrasten
+│   ├── view3d.js       // 3D-Ansicht (Three.js)
 │   ├── ui.js           // Werkzeugleiste, Eigenschaften-Panel, Gerätepalette
 │   └── app.js          // Start, Verdrahtung
 └── CLAUDE.md           // Kurzfassung dieses Bauplans für Claude Code
@@ -217,7 +219,30 @@ Undo/Redo, Raster und Einrasten, Tastenkürzel, Eigenschaften-Panel, Hoch-/Querf
 **Schritt 6 – Speichern und Export** ✅
 JSON speichern/laden, Autosave, PNG-Export, Druckansicht.
 
-**Später (Ideen):** eigene Hallenmaße per Formular, eigene Gerätegrafiken (SVG/PNG) hochladen, Stationskarten drucken, mehrere Aufbauten als Ablauf einer Stunde, Laufwege als Pfeile.
+### 3D-Ansicht
+
+Geplant wird weiter in 2D; die 3D-Ansicht zeigt denselben Aufbau räumlich. Sie wird **aus dem Datenmodell erzeugt** (Grundformen statt fertiger 3D-Modelle), braucht keine Grafikvorlagen und läuft offline.
+
+| Thema | Entscheidung | Begründung |
+|---|---|---|
+| Bibliothek | **Three.js r160**, `lib/three.min.js` (klassische Datei) | letzte Version ohne Modulzwang – läuft per Doppelklick über `file://` |
+| Geräte | aus Quadern, Zylindern, Kegeln usw. zusammengesetzt (`js/view3d.js`) | leicht, schnell auf dem Tablet, Maße folgen automatisch dem 2D-Plan |
+| Höhen | Feld `height` je Gerät in `equipment.js`, im Eigenschaften-Panel pro Gerät änderbar; Kasten: 0,20 m je Teil | eigene Geräte später eintragbar |
+| Boden | Spielfeldlinien als Bodenbild aus denselben Feldgeometrien | 2D und 3D zeigen immer dieselben Linien |
+| Darstellung | Wände von innen sichtbar (Blick von außen geht durch die vordere Wand), Trennvorhänge halbdurchsichtig, Schatten | Übersicht und Raumgefühl |
+
+**Schritt 7 – 3D-Halle** ✅
+Umschalter 2D/3D in der Werkzeugleiste, Hallenboden mit allen Linien, Wände, Prallschutz, Trennvorhänge, Kamera (ein Finger/Maus: drehen · zwei Finger/rechte Maustaste/Umschalt: verschieben · Pinch/Mausrad: zoomen), Ansichten „Schräg“, „Von oben“, „Tribüne“.
+
+**Schritt 8 – Großgeräte in 3D** ✅
+Alle Großgeräte als 3D-Körper mit Höhen (Kasten nach Teilezahl, Reck, Barren, Tore mit Netz, Basketballkorb, Netzanlage, Ringe/Tau von der Decke …). Gerät antippen wählt es aus; Änderungen im Eigenschaften-Panel erscheinen sofort in 3D.
+
+**Schritt 9 – Kleingeräte, Beschriftung, Schülerblick, Export** ✅
+Kleingeräte in 3D, Beschriftung und Nummer schweben über dem Gerät, „Schülerblick“ (Standort antippen, Augenhöhe 1,40 m, Umschauen durch Ziehen), „Bild“ und „Drucken“ verwenden in der 3D-Ansicht das 3D-Bild.
+
+**Später (Ideen):** Texturen (z. B. aus Canva, nahtlos kachelbar) für Boden, Matten und Leder; detaillierte 3D-Modelle (glTF, Lizenz prüfen); Laufwege als Pfeile auch in 3D; Rundgang durch mehrere Aufbauten.
+
+**Später (Ideen, 2D):** eigene Hallenmaße per Formular, eigene Gerätegrafiken (SVG/PNG) hochladen, Stationskarten drucken, mehrere Aufbauten als Ablauf einer Stunde, Laufwege als Pfeile.
 
 ---
 
@@ -236,3 +261,4 @@ Für jeden weiteren Schritt: „Setze jetzt Schritt X aus `CLAUDE.md` um.“
 - [ ] Maße der vorhandenen Geräte (vor allem Kasten, Bock, Barren, Bänke)
 - [ ] Fehlende Geräte ergänzen (z. B. Rollbretter, Pedalos, Turnkästen in Sondergröße)
 - [ ] Gewünschter Stil der Gerätesymbole: schlicht oder detailliert
+- [ ] Höhen der eigenen Geräte für die 3D-Ansicht (Kastenteile, Bock, Barren, Reck, Bänke) und Hallenhöhe

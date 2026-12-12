@@ -142,7 +142,12 @@
         h += '<div class="row2"><label class="field-row">Länge (m)<input type="number" data-key="w" min="0.05" step="0.05" value="' + String(Math.round(it.w * 100) / 100) + '"></label>' +
           '<label class="field-row">Breite (m)<input type="number" data-key="h" min="0.05" step="0.05" value="' + String(Math.round(it.h * 100) / 100) + '"></label></div><div class="row2">';
       }
-      h += '<label class="field-row">Drehung (°)<input type="number" data-key="rotation" step="15" value="' + Math.round(it.rotation || 0) + '"></label></div>';
+      h += '<label class="field-row">Drehung (°)<input type="number" data-key="rotation" step="15" value="' + Math.round(it.rotation || 0) + '"></label>';
+      if (it.kind !== 'kasten') {
+        var hv = typeof it.height === 'number' ? it.height : def.height;
+        h += '<label class="field-row">Höhe 3D (m)<input type="number" data-key="height" min="0.01" max="7" step="0.05" value="' + String(Math.round(hv * 100) / 100) + '"></label>';
+      }
+      h += '</div>';
       h += '<button class="act wide" data-act="resetSize"' + (it.locked ? ' disabled' : '') + '>Originalmaß (' + fmt(def.w, 2) + (def.round ? ' m Ø' : ' × ' + fmt(def.h, 2) + ' m') + ')</button>';
     } else if (it.type === 'field') {
       h += '<label class="field-row" style="margin-top:8px">Linienbreite (cm)<input type="number" data-key="width" min="1" max="50" step="1" value="' + Math.round((it.width || C.lineWidth) * 100) + '"></label>';
@@ -194,6 +199,7 @@
     else if (key === 'w' || key === 'h' || key === 'r') { var o = {}; o[key] = Math.max(0.05, v); E.update(o); }
     else if (key === 'diam') E.update({ w: Math.max(0.05, v), h: Math.max(0.05, v) });
     else if (key === 'rotation') E.update({ rotation: ((v % 360) + 360) % 360 });
+    else if (key === 'height') E.update({ height: Math.max(0.01, Math.min(7, v)) });
     else if (key === 'parts') E.update({ parts: Math.max(1, Math.min(8, Math.round(v))) });
   }
 
@@ -267,14 +273,62 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
   }
 
-  function exportPNG() { download(E.exportPNG(3), S.fileName('png')); }
+  function is3D() { return HP.view3d && HP.view3d.isVisible(); }
+
+  function exportPNG() {
+    if (is3D()) download(HP.view3d.exportPNG(3), S.fileName('png').replace('.png', '_3d.png'));
+    else download(E.exportPNG(3), S.fileName('png'));
+  }
 
   function printView() {
-    var url = E.exportPNG(2, { title: '' });
+    var url = is3D() ? HP.view3d.exportPNG(2) : E.exportPNG(2, { title: '' });
     $('#print-title').textContent = S.doc.title || 'Hallenaufbau';
     var img = $('#print-img');
     img.onload = function () { img.onload = null; window.print(); };
     img.src = url;
+  }
+
+  // ---------------------------------------------------------------- 3D
+  function camHint() {
+    var V = HP.view3d, t = '';
+    if (V.isPicking()) t = 'Schülerblick: Tippe auf den Hallenboden, wo die Person steht.';
+    else if (V.mode() === 'eye') t = 'Schülerblick (Augenhöhe 1,40 m): Ziehen zum Umschauen · Zoom ändert den Blickwinkel · „Schräg“ zurück zur Übersicht';
+    else t = 'Ziehen: drehen · Zwei Finger, rechte Maustaste oder Umschalt + Ziehen: verschieben · Pinch oder Mausrad: zoomen · Gerät antippen: auswählen';
+    $('#cam-hint').textContent = t;
+    clearTimeout(camHint.timer);
+    if (!V.isPicking()) camHint.timer = setTimeout(function () { $('#cam-hint').textContent = ''; }, 8000);
+    Array.prototype.forEach.call(document.querySelectorAll('#cam-bar [data-cam="eye"]'), function (b) { b.classList.toggle('active', V.isPicking() || V.mode() === 'eye'); });
+  }
+
+  function set3D(on) {
+    var V = HP.view3d;
+    if (on) {
+      if (!V || !V.available() || !V.show()) {
+        window.alert('Die 3D-Ansicht wird von diesem Browser nicht unterstützt (WebGL fehlt).');
+        on = false;
+      }
+    } else if (V) {
+      V.hide();
+    }
+    if (on) E.setTool('select');
+    $('#app').classList.toggle('mode-3d', on);
+    $('#btn-3d').setAttribute('aria-pressed', on);
+    if (on) camHint();
+  }
+
+  function bind3D() {
+    $('#btn-3d').addEventListener('click', function () { set3D(!is3D()); });
+    $('#cam-bar').addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      var c = b.dataset.cam, V = HP.view3d;
+      if (c === 'eye') V.pickEye();
+      else if (c === 'zin') V.zoomBy(0.8);
+      else if (c === 'zout') V.zoomBy(1.25);
+      else V.preset(c);
+      camHint();
+    });
+    if (HP.view3d) HP.view3d.on(function () { camHint(); });
   }
 
   function bindToolbar() {
@@ -367,6 +421,7 @@
       bindToolbar();
       bindProps();
       bindKeys();
+      bind3D();
       $('#title').value = S.doc.title || '';
       if (window.matchMedia && window.matchMedia('(orientation: portrait) and (max-width: 1100px)').matches) $('#app').classList.add('palette-closed');
       $('#btn-palette').setAttribute('aria-pressed', !$('#app').classList.contains('palette-closed'));

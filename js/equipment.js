@@ -209,36 +209,38 @@
     }
   };
 
-  // Katalog: id, Name, Gruppe, Länge w, Breite h, Farbe, Zeichenart
+  // Katalog: id, Höhe (m, für die 3D-Ansicht), Name, Gruppe, Länge w, Breite h, Farbe, Zeichenart
+  // Höhe: Ringe = Höhe der Ringe über dem Boden, Netz = Netzoberkante, Hochsprung = Lattenhöhe,
+  // Basketballkorb = Ringhöhe, Reck/Barren = Stangen-/Holmhöhe. Kasten: Höhe ergibt sich aus der Teilezahl.
   // round: Seitenverhältnis beim Skalieren beibehalten
   // stretch: nur in Längsrichtung ziehbar
   var list = [
-    { id: 'weichboden', name: 'Weichbodenmatte', cat: 'gross', w: 3.0, h: 2.0, color: '#2563eb', draw: 'softmat' },
-    { id: 'turnmatte', name: 'Turnmatte', cat: 'gross', w: 2.0, h: 1.0, color: '#2f855a', draw: 'mat' },
-    { id: 'langbank', name: 'Langbank', cat: 'gross', w: 3.0, h: 0.3, color: WOOD, draw: 'bench' },
-    { id: 'kasten', name: 'Sprungkasten', cat: 'gross', w: 1.5, h: 0.8, color: WOOD, draw: 'box', parts: 5 },
-    { id: 'kastendeckel', name: 'Kastenoberteil', cat: 'gross', w: 1.4, h: 0.4, color: LEATHER, draw: 'boxtop' },
-    { id: 'bock', name: 'Bock', cat: 'gross', w: 0.9, h: 0.7, color: LEATHER, draw: 'bock' },
-    { id: 'sprungbrett', name: 'Sprungbrett', cat: 'gross', w: 1.2, h: 0.6, color: '#d97706', draw: 'springboard' },
-    { id: 'minitramp', name: 'Minitrampolin', cat: 'gross', w: 1.2, h: 1.2, color: '#374151', draw: 'minitramp', round: true },
-    { id: 'barren', name: 'Barren', cat: 'gross', w: 3.5, h: 1.5, color: WOOD, draw: 'barren' },
-    { id: 'reck', name: 'Reck', cat: 'gross', w: 3.2, h: 3.0, color: '#4b5563', draw: 'reck' },
-    { id: 'sprossenwand', name: 'Sprossenwand', cat: 'gross', w: 1.0, h: 0.15, color: WOOD, draw: 'wallbars' },
-    { id: 'ringe', name: 'Ringe', cat: 'gross', w: 0.6, h: 0.6, color: WOOD_D, draw: 'rings', round: true },
-    { id: 'tau', name: 'Tau', cat: 'gross', w: 0.3, h: 0.3, color: '#b08850', draw: 'rope', round: true },
-    { id: 'handballtor', name: 'Handballtor', cat: 'gross', w: 3.0, h: 1.0, color: '#d62828', draw: 'goal' },
-    { id: 'kleinfeldtor', name: 'Kleinfeldtor', cat: 'gross', w: 1.2, h: 0.6, color: '#d62828', draw: 'goal' },
-    { id: 'basketballkorb', name: 'Basketballkorb', cat: 'gross', w: 1.8, h: 1.2, color: '#ea580c', draw: 'basket' },
-    { id: 'netz', name: 'Netzpfosten mit Netz', cat: 'gross', w: 10.0, h: 0.3, color: '#111827', draw: 'net', stretch: true },
-    { id: 'hochsprung', name: 'Hochsprungständer', cat: 'gross', w: 4.0, h: 0.4, color: '#f5c400', draw: 'highjump', stretch: true },
+    { id: 'weichboden', height: 0.4, name: 'Weichbodenmatte', cat: 'gross', w: 3.0, h: 2.0, color: '#2563eb', draw: 'softmat' },
+    { id: 'turnmatte', height: 0.06, name: 'Turnmatte', cat: 'gross', w: 2.0, h: 1.0, color: '#2f855a', draw: 'mat' },
+    { id: 'langbank', height: 0.32, name: 'Langbank', cat: 'gross', w: 3.0, h: 0.3, color: WOOD, draw: 'bench' },
+    { id: 'kasten', height: 1.0, name: 'Sprungkasten', cat: 'gross', w: 1.5, h: 0.8, color: WOOD, draw: 'box', parts: 5 },
+    { id: 'kastendeckel', height: 0.3, name: 'Kastenoberteil', cat: 'gross', w: 1.4, h: 0.4, color: LEATHER, draw: 'boxtop' },
+    { id: 'bock', height: 1.1, name: 'Bock', cat: 'gross', w: 0.9, h: 0.7, color: LEATHER, draw: 'bock' },
+    { id: 'sprungbrett', height: 0.22, name: 'Sprungbrett', cat: 'gross', w: 1.2, h: 0.6, color: '#d97706', draw: 'springboard' },
+    { id: 'minitramp', height: 0.45, name: 'Minitrampolin', cat: 'gross', w: 1.2, h: 1.2, color: '#374151', draw: 'minitramp', round: true },
+    { id: 'barren', height: 1.6, name: 'Barren', cat: 'gross', w: 3.5, h: 1.5, color: WOOD, draw: 'barren' },
+    { id: 'reck', height: 2.6, name: 'Reck', cat: 'gross', w: 3.2, h: 3.0, color: '#4b5563', draw: 'reck' },
+    { id: 'sprossenwand', height: 2.6, name: 'Sprossenwand', cat: 'gross', w: 1.0, h: 0.15, color: WOOD, draw: 'wallbars' },
+    { id: 'ringe', height: 2.5, name: 'Ringe', cat: 'gross', w: 0.6, h: 0.6, color: WOOD_D, draw: 'rings', round: true },
+    { id: 'tau', height: 0.3, name: 'Tau', cat: 'gross', w: 0.3, h: 0.3, color: '#b08850', draw: 'rope', round: true },
+    { id: 'handballtor', height: 2.0, name: 'Handballtor', cat: 'gross', w: 3.0, h: 1.0, color: '#d62828', draw: 'goal' },
+    { id: 'kleinfeldtor', height: 0.8, name: 'Kleinfeldtor', cat: 'gross', w: 1.2, h: 0.6, color: '#d62828', draw: 'goal' },
+    { id: 'basketballkorb', height: 3.05, name: 'Basketballkorb', cat: 'gross', w: 1.8, h: 1.2, color: '#ea580c', draw: 'basket' },
+    { id: 'netz', height: 2.43, name: 'Netzpfosten mit Netz', cat: 'gross', w: 10.0, h: 0.3, color: '#111827', draw: 'net', stretch: true },
+    { id: 'hochsprung', height: 1.0, name: 'Hochsprungständer', cat: 'gross', w: 4.0, h: 0.4, color: '#f5c400', draw: 'highjump', stretch: true },
 
-    { id: 'huetchen', name: 'Hütchen', cat: 'klein', w: 0.25, h: 0.25, color: '#f97316', draw: 'cone', round: true },
-    { id: 'teller', name: 'Markierungsteller', cat: 'klein', w: 0.2, h: 0.2, color: '#eab308', draw: 'disc', round: true },
-    { id: 'reifen', name: 'Reifen', cat: 'klein', w: 0.75, h: 0.75, color: '#e11d48', draw: 'hoop', round: true },
-    { id: 'ball', name: 'Ball', cat: 'klein', w: 0.22, h: 0.22, color: '#f59e0b', draw: 'ball', round: true },
-    { id: 'medizinball', name: 'Medizinball', cat: 'klein', w: 0.3, h: 0.3, color: '#7c2d12', draw: 'medball', round: true },
-    { id: 'sprungseil', name: 'Sprungseil', cat: 'klein', w: 2.5, h: 0.3, color: '#2563eb', draw: 'jumprope' },
-    { id: 'stange', name: 'Slalomstange', cat: 'klein', w: 0.1, h: 0.1, color: '#d62828', draw: 'pole', round: true }
+    { id: 'huetchen', height: 0.23, name: 'Hütchen', cat: 'klein', w: 0.25, h: 0.25, color: '#f97316', draw: 'cone', round: true },
+    { id: 'teller', height: 0.05, name: 'Markierungsteller', cat: 'klein', w: 0.2, h: 0.2, color: '#eab308', draw: 'disc', round: true },
+    { id: 'reifen', height: 0.03, name: 'Reifen', cat: 'klein', w: 0.75, h: 0.75, color: '#e11d48', draw: 'hoop', round: true },
+    { id: 'ball', height: 0.22, name: 'Ball', cat: 'klein', w: 0.22, h: 0.22, color: '#f59e0b', draw: 'ball', round: true },
+    { id: 'medizinball', height: 0.3, name: 'Medizinball', cat: 'klein', w: 0.3, h: 0.3, color: '#7c2d12', draw: 'medball', round: true },
+    { id: 'sprungseil', height: 0.02, name: 'Sprungseil', cat: 'klein', w: 2.5, h: 0.3, color: '#2563eb', draw: 'jumprope' },
+    { id: 'stange', height: 1.7, name: 'Slalomstange', cat: 'klein', w: 0.1, h: 0.1, color: '#d62828', draw: 'pole', round: true }
   ];
 
   var byId = {};

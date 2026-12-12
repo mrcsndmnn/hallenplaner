@@ -7,6 +7,7 @@ HP.config = {
   hall: {
     length: 45,
     width: 27,
+    height: 7,                 // Hallenhöhe (für die 3D-Ansicht)
     wall: 0.4,                 // Dicke der dargestellten Hallenwand
     floor: '#f3e7cc',          // Hallenboden
     wallColor: '#8d939a'

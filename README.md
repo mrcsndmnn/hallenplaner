@@ -15,6 +15,7 @@ Browserbasierter Editor zum Planen von Geräteaufbauten in der Sporthalle – f�
 - Raster 0,5 m mit Einrasten, Maßstabsleiste, Ebene „Hallenlinien“ sperrbar
 - Rückgängig/Wiederholen, automatisches Zwischenspeichern im Browser
 - Speichern/Öffnen als `.json`, Export als PNG, Druckansicht (A4 quer)
+- **3D-Ansicht** (Knopf „3D“): Halle und Geräte räumlich, drehen/zoomen/verschieben, Ansichten „Schräg“, „Von oben“, „Tribüne“ und **Schülerblick** auf Augenhöhe; Höhe je Gerät einstellbar; Bild und Druck auch aus 3D
 
 ## Bedienung
 
@@ -34,9 +35,9 @@ Browserbasierter Editor zum Planen von Geräteaufbauten in der Sporthalle – f�
 ## Anpassen
 
 - Eigene Hallenmaße und Farben: `js/config.js`
-- Maße und Aussehen der Geräte: `js/equipment.js`
+- Maße, Höhen und Aussehen der Geräte: `js/equipment.js` (2D) und `js/view3d.js` (3D)
 - Spielfeldanordnung: `js/fields.js`
 
 Der vollständige Bauplan steht in [BAUPLAN.md](BAUPLAN.md).
 
-Konva.js (MIT-Lizenz) liegt unter `lib/`.
+Konva.js und Three.js (beide MIT-Lizenz) liegen unter `lib/`.

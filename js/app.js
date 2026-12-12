@@ -12,13 +12,17 @@
     U.init();
 
     S.on(function (kind) {
+      if (HP.view3d) HP.view3d.invalidate();
       if (kind === 'items') { E.render(); U.refresh(); }
       else if (kind === 'settings') { E.render(); E.applySettings(); U.sportToggles(); U.refresh(); }
       else if (kind === 'load') { E.render(); E.applySettings(); E.fit(); U.loaded(); U.refresh(); }
     });
     E.on(function (kind) {
       if (kind === 'view') U.scaleBar();
-      else if (kind === 'select' || kind === 'tool') U.refresh();
+      else if (kind === 'select' || kind === 'tool') {
+        U.refresh();
+        if (HP.view3d) HP.view3d.selectionChanged();
+      }
     });
     U.scaleBar();
   }

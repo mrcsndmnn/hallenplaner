@@ -5,10 +5,10 @@ Der vollständige Bauplan steht in [BAUPLAN.md](BAUPLAN.md).
 
 ## Feste technische Regeln
 
-- Reines HTML + CSS + JavaScript, **kein Build-Tool**, keine Abhängigkeiten außer `lib/konva.min.js` (Konva 9, lokal).
+- Reines HTML + CSS + JavaScript, **kein Build-Tool**, keine Abhängigkeiten außer `lib/konva.min.js` (Konva 9) und `lib/three.min.js` (Three.js r160, klassische Datei – nicht auf eine Modul-Version aktualisieren), beide lokal.
 - **Klassische `<script>`-Tags, keine ES-Module** – die App muss per Doppelklick auf `index.html` (file://) offline laufen.
 - Alle Maße intern in **Metern**. Die Stage-Skalierung ist „Pixel pro Meter“ (inkl. Zoom).
-- Alle Module hängen an `window.HP` (`HP.config`, `HP.fields`, `HP.equipment`, `HP.state`, `HP.editor`, `HP.ui`).
+- Alle Module hängen an `window.HP` (`HP.config`, `HP.fields`, `HP.equipment`, `HP.state`, `HP.editor`, `HP.view3d`, `HP.ui`).
 - Jede Funktion muss auch über Knöpfe erreichbar sein (Tablet), Knöpfe mindestens 44 × 44 px, Griffe mindestens 24 px.
 
 ## Dateien
@@ -20,6 +20,7 @@ Der vollständige Bauplan steht in [BAUPLAN.md](BAUPLAN.md).
 | `js/equipment.js` | Gerätekatalog (Maße, Farben, Zeichenfunktionen) |
 | `js/state.js` | Datenmodell, Undo/Redo (100 Schritte), Autosave in `localStorage`, Laden/Speichern |
 | `js/editor.js` | Konva-Stage, Zoom/Pan/Pinch, Auswahl, Transformer, Raster/Einrasten, Zeichenwerkzeuge, PNG-Export |
+| `js/view3d.js` | 3D-Ansicht: Halle, Geräte als 3D-Körper, Kamera (Umlauf, Ansichten, Schülerblick), 3D-PNG |
 | `js/ui.js` | Werkzeugleiste, Gerätepalette, Eigenschaften-Panel, Tastenkürzel, Druckansicht |
 | `js/app.js` | Start und Verdrahtung |
 
@@ -29,11 +30,11 @@ Der vollständige Bauplan steht in [BAUPLAN.md](BAUPLAN.md).
 
 - `field`: `sport, x, y, rotation, color, width` (Linien werden aus `fields.js` erzeugt)
 - `line`: `x1, y1, x2, y2, color, width, dash` · `rect`: `x, y, w, h, rotation, …` · `circle`: `x, y, r, …` · `arc`: `x, y, r, start, end, rotation, …`
-- `equip`: `kind, x, y, w, h, rotation, color, label, number, parts`
+- `equip`: `kind, x, y, w, h, rotation, color, label, number, parts`, optional `height` (3D)
 - optional: `sport` (bei aufgelösten Feldlinien), `locked`
 
 Jede Änderung an Elementen läuft über `HP.state.change(fn)` (erzeugt einen Undo-Schritt); danach zeichnet der Editor neu.
 
 ## Stand
 
-Schritte 1–6 aus dem Bauplan sind umgesetzt. Offene Punkte und Ideen: siehe Abschnitte 9 („Später“) und 11 in `BAUPLAN.md`.
+Schritte 1–9 aus dem Bauplan sind umgesetzt (7–9 = 3D-Ansicht). Die 3D-Szene wird bei jeder Änderung aus `HP.state.doc` neu aufgebaut; 3D-Koordinaten: x = Hallenlänge, z = 2D-y, y = Höhe. Offene Punkte und Ideen: siehe Abschnitte 9 („Später“) und 11 in `BAUPLAN.md`.
