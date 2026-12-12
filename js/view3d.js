@@ -21,7 +21,8 @@
   function emit(k) { listeners.forEach(function (fn) { fn(k); }); }
   function L() { return C.hall.length; }
   function W() { return C.hall.width; }
-  function H() { return C.hall.height || 7; }
+  var iconCeiling = 0;                // > 0: niedrige „Decke“ beim Zeichnen der Palettensymbole
+  function H() { return iconCeiling || C.hall.height || 7; }
 
   // ---------------------------------------------------------------- Materialien
   var matCache = {};
@@ -753,7 +754,57 @@
     return true;
   }
 
+  // ---------------------------------------------------------------- Palettensymbole in 3D
+  // Zeichnet jedes Gerät einmal schräg von vorn und liefert Bilder (data-URLs); danach wird der Renderer freigegeben.
+  function renderIcons(list, w, h) {
+    T = T || window.THREE;
+    if (!T) return null;
+    var cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    var r;
+    try { r = new T.WebGLRenderer({ canvas: cv, alpha: true, antialias: true, preserveDrawingBuffer: true }); }
+    catch (e) { return null; }
+    if (!r.getContext()) return null;
+    r.setPixelRatio(1);
+    r.setSize(w, h, false);
+    r.outputColorSpace = T.SRGBColorSpace;
+    r.setClearColor(0x000000, 0);
+    var sc = new T.Scene();
+    sc.add(new T.HemisphereLight('#ffffff', '#b9a988', 1.5));
+    var d = new T.DirectionalLight('#ffffff', 1.5);
+    d.position.set(4, 8, 6);
+    sc.add(d);
+    var cam = new T.PerspectiveCamera(26, w / h, 0.01, 500);
+    var dir = new T.Vector3(0.55, 0.62, 1).normalize();
+    var out = {};
+    iconCeiling = 3.4;
+    list.forEach(function (def) {
+      if (!build[def.draw]) return;
+      var g = new T.Group();
+      var item = { kind: def.id, w: def.w, h: def.h, color: def.color, parts: def.parts };
+      try { build[def.draw](g, def.w, def.h, HP.equipment.heightOf(item), def.color, item); } catch (e) { return; }
+      sc.add(g);
+      var box = new T.Box3().setFromObject(g);
+      var c = box.getCenter(new T.Vector3()), sph = box.getBoundingSphere(new T.Sphere());
+      var vf = cam.fov * RAD / 2, hf = Math.atan(Math.tan(vf) * cam.aspect);
+      var dist = sph.radius / Math.sin(Math.min(vf, hf)) * 0.92;
+      cam.position.copy(c).addScaledVector(dir, dist);
+      cam.near = Math.max(0.01, dist / 100); cam.far = dist * 10;
+      cam.lookAt(c);
+      cam.updateProjectionMatrix();
+      r.render(sc, cam);
+      out[def.id] = cv.toDataURL('image/png');
+      sc.remove(g);
+      disposeTree(g);
+    });
+    iconCeiling = 0;
+    r.dispose();
+    if (r.forceContextLoss) r.forceContextLoss();
+    return out;
+  }
+
   HP.view3d = {
+    renderIcons: renderIcons,
     available: function () { return !!window.THREE; },
     on: function (fn) { listeners.push(fn); },
     show: function () {

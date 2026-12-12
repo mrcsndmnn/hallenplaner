@@ -31,8 +31,28 @@
     box.remove();
   }
 
+  // Symbolstil der Palette: '3d' (Standard, wenn WebGL vorhanden) oder '2d'
+  var iconStyle = '3d', icons2d = null, icons3d = null;
+  try { iconStyle = localStorage.getItem('hallenplaner.icons') || '3d'; } catch (e) { /* */ }
+  function currentIcons() {
+    if (iconStyle === '3d') {
+      if (icons3d === null) {
+        icons3d = (HP.view3d && HP.view3d.renderIcons) ? HP.view3d.renderIcons(HP.equipment.list, 192, 132) : null;
+        if (!icons3d) icons3d = false;
+      }
+      if (icons3d) return icons3d;
+    }
+    return icons2d;
+  }
+
   function buildPalette() {
-    var html = '';
+    icons2d = icons2d || Object.assign({}, icons);
+    var cur = currentIcons();
+    icons = Object.assign({}, icons2d, cur || {});
+    var has3d = icons3d !== false;
+    var html = '<div class="field-row">Symbole<div class="seg" id="icon-style">' +
+      '<button data-style="2d" aria-pressed="' + (iconStyle !== '3d' || !has3d) + '">2D</button>' +
+      '<button data-style="3d" aria-pressed="' + (iconStyle === '3d' && has3d) + '"' + (has3d ? '' : ' disabled') + '>3D</button></div></div>';
     ['gross', 'klein'].forEach(function (cat) {
       html += '<h2>' + HP.equipment.groups[cat] + '</h2><div class="equip-grid">';
       HP.equipment.list.filter(function (d) { return d.cat === cat; }).forEach(function (d) {
@@ -42,6 +62,13 @@
       html += '</div>';
     });
     $('#equip-palette').innerHTML = html;
+    $('#icon-style').addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b || b.disabled || b.dataset.style === iconStyle) return;
+      iconStyle = b.dataset.style;
+      try { localStorage.setItem('hallenplaner.icons', iconStyle); } catch (x) { /* */ }
+      buildPalette();
+    });
 
     // Antippen = einfügen in der Mitte, Ziehen auf die Halle = dort einfügen
     var ghost = $('#drag-ghost'), gimg = ghost.querySelector('img');
