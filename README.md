@@ -16,7 +16,7 @@ Browserbasierter Editor zum Planen von Geräteaufbauten in der Sporthalle – f�
 - 28 Geräte (Groß- und Kleingeräte, u. a. Langbank umgedreht, Kastenmittelteil, Kastenoberteil umgedreht): einfügen per Antippen oder Ziehen, verschieben, drehen (15°-Schritte), skalieren, Originalmaß, Beschriftung, Nummer, Duplizieren, Sperren, Reihenfolge
 - Raster 0,5 m mit Einrasten, Maßstabsleiste, Maßlineale an den Hallenrändern und Anzeige des Hallentyps, Ebene „Hallenlinien“ sperrbar
 - Rückgängig/Wiederholen, automatisches Zwischenspeichern im Browser
-- Speichern/Öffnen als `.json`, Export als PNG, Druckansicht (A4 quer)
+- Speichern/Öffnen als `.json`, Export als PNG mit Vorschau (Ausschnitt: Hallenbereich oder wie am Bildschirm; Format automatisch passend oder A4, 4:3, 3:2, 16:9, 1:1 – quer/hoch), Druckansicht (A4 quer)
 - **3D-Ansicht** (Knopf „3D“): Halle und Geräte räumlich, drehen/zoomen/verschieben, Ansichten „Schräg“, „Von oben“, „Tribüne“ und **Schülerblick** auf Augenhöhe; Höhe je Gerät einstellbar; Bild und Druck auch aus 3D
 - Gerätepalette wahlweise mit **3D-Symbolen** (Standard) oder 2D-Draufsicht (Umschalter „Symbole“)
 - **Stapeln:** Geräte, die sich überlappen, liegen in 3D aufeinander (z. B. zwei Weichböden, Bank über Bank, Kastenoberteil auf Kastenmittelteil). Die Reihenfolge („Nach vorne“/„Nach hinten“) bestimmt, was oben liegt. In 2D zeigen Schatten und eine Lagen-Nummer gestapelte Geräte an.

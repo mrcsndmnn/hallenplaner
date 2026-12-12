@@ -862,29 +862,59 @@
   }
 
   // ---------------------------------------------------------------- Export
+  // Bildausschnitt für den Export: gewählter Hallenbereich oder aktuelle Bildschirmansicht (+ Titelzeile)
+  function exportBox(opts) {
+    var b;
+    if (opts.area === 'view') {
+      var p0 = toWorld({ x: 0, y: 0 }), p1 = toWorld({ x: stage.width(), y: stage.height() });
+      b = { x: p0.x, y: p0.y, width: p1.x - p0.x, height: p1.y - p0.y };
+    } else {
+      b = regionBounds(settings().region);
+    }
+    var title = opts.title !== undefined ? opts.title : S.doc.title;
+    var th = title ? Math.max(0.6, Math.min(3, 0.075 * b.height)) : 0;
+    return { x: b.x, y: b.y - th, width: b.width, height: b.height + th, th: th, title: title };
+  }
+
+  // Seitenverhältnis (Breite/Höhe) des Ausschnitts ohne Auffüllen
+  function exportAspect(opts) {
+    var c = exportBox(opts || {});
+    return c.width / c.height;
+  }
+
+  // opts: { title, area: 'region'|'view', ratio: Breite/Höhe oder null (= wie Ausschnitt), longSide: px }
   function exportPNG(pixelRatio, opts) {
     opts = opts || {};
-    var st = settings();
-    var b = regionBounds(st.region);
-    var title = opts.title !== undefined ? opts.title : S.doc.title;
-    var ppm = 30;
+    pixelRatio = pixelRatio || 3;
+    var c = exportBox(opts);
+    // Auf das gewünschte Seitenverhältnis erweitern (nie beschneiden), Inhalt mittig
+    var E = { x: c.x, y: c.y, width: c.width, height: c.height };
+    if (opts.ratio) {
+      if (E.width / E.height < opts.ratio) {
+        var nw = E.height * opts.ratio; E.x -= (nw - E.width) / 2; E.width = nw;
+      } else {
+        var nh = E.width / opts.ratio; E.y -= (nh - E.height) / 2; E.height = nh;
+      }
+    }
+    var longSide = opts.longSide || 1300 * pixelRatio;
+    var ppm = longSide / pixelRatio / Math.max(E.width, E.height);
     var keep = { scale: scale, x: stage.x(), y: stage.y(), w: stage.width(), h: stage.height() };
     var sel = selectedId;
-    tr.nodes([]); handlesGroup.visible(false); draftGroup.visible(false); dimGroup.visible(false);
-    var top = b.y, extra = null;
-    if (title) {
-      top = b.y - 2.2;
+    // Abgedunkelte Nachbarbereiche bleiben sichtbar, wenn das Format über den Hallenbereich hinausreicht
+    tr.nodes([]); handlesGroup.visible(false); draftGroup.visible(false); dimGroup.visible(opts.area !== 'view' && !!opts.ratio);
+    var extra = null;
+    if (c.title) {
       extra = new Konva.Group();
-      extra.add(new Konva.Rect({ x: b.x, y: top, width: b.width, height: 2.2, fill: '#ffffff' }));
-      extra.add(new Konva.Text({ x: b.x + 0.2, y: top + 0.45, text: title, fontSize: 1.2, fontStyle: 'bold', fontFamily: 'system-ui, sans-serif', fill: '#111827', width: b.width - 0.4, ellipsis: true, wrap: 'none' }));
+      extra.add(new Konva.Rect({ x: E.x, y: c.y, width: E.width, height: c.th, fill: '#ffffff' }));
+      extra.add(new Konva.Text({ x: c.x + c.th * 0.1, y: c.y + c.th * 0.2, text: c.title, fontSize: c.th * 0.545, fontStyle: 'bold', fontFamily: 'system-ui, sans-serif', fill: '#111827', width: Math.max(1, c.width - c.th * 0.2), ellipsis: true, wrap: 'none' }));
       overlayLayer.add(extra);
     }
-    var bg = new Konva.Rect({ x: b.x, y: top, width: b.width, height: b.y + b.height - top, fill: '#ffffff' });
+    var bg = new Konva.Rect({ x: E.x, y: E.y, width: E.width, height: E.height, fill: '#ffffff' });
     hallLayer.add(bg); bg.moveToBottom();
-    stage.size({ width: Math.round(b.width * ppm), height: Math.round((b.y + b.height - top) * ppm) });
+    stage.size({ width: Math.round(E.width * ppm), height: Math.round(E.height * ppm) });
     stage.scale({ x: ppm, y: ppm });
-    stage.position({ x: -b.x * ppm, y: -top * ppm });
-    var url = stage.toDataURL({ pixelRatio: pixelRatio || 3, mimeType: 'image/png' });
+    stage.position({ x: -E.x * ppm, y: -E.y * ppm });
+    var url = stage.toDataURL({ pixelRatio: pixelRatio, mimeType: 'image/png' });
     bg.destroy();
     if (extra) extra.destroy();
     handlesGroup.visible(true); draftGroup.visible(true); dimGroup.visible(true);
@@ -935,6 +965,7 @@
     setNoRotationSnap: setNoRotationSnap,
     setSpace: setSpace,
     exportPNG: exportPNG,
+    exportAspect: exportAspect,
     stage: function () { return stage; }
   };
 })();

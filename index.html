@@ -10,8 +10,8 @@
 <meta name="bingbot" content="noindex, nofollow, noarchive, nosnippet">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
-<meta name="hallenplaner-version" content="2026.12.12-8">
-<link rel="stylesheet" href="css/style.css?v=2026.12.12-8">
+<meta name="hallenplaner-version" content="2026.12.12-9">
+<link rel="stylesheet" href="css/style.css?v=2026.12.12-9">
 </head>
 <body>
 <div id="app">
@@ -78,7 +78,7 @@
         <button class="act wide" id="btn-center" style="width:100%;margin-top:8px">◯ Mittelkreis einfügen</button>
       </section>
       <section class="pal-sec" id="equip-palette"></section>
-      <p class="pal-hint">Version 2026.12.12-8<br>Gerät antippen = in die Mitte einfügen.<br>Gerät auf die Halle ziehen = dort einfügen.</p>
+      <p class="pal-hint">Version 2026.12.12-9<br>Gerät antippen = in die Mitte einfügen.<br>Gerät auf die Halle ziehen = dort einfügen.</p>
     </aside>
 
     <div id="stage-wrap">
@@ -114,6 +114,29 @@
 <div id="export-dlg" hidden role="dialog" aria-modal="true" aria-labelledby="export-title">
   <div class="dlg">
     <h2 id="export-title">Bild speichern</h2>
+    <div class="exp-opts">
+      <label id="exp-area-wrap">Ausschnitt
+        <select id="exp-area">
+          <option value="region">Gewählter Hallenbereich</option>
+          <option value="view">Wie am Bildschirm</option>
+        </select>
+      </label>
+      <label>Format
+        <select id="exp-ratio">
+          <option value="auto">Automatisch (passend zum Ausschnitt)</option>
+          <option value="1.4142">A4 / A3</option>
+          <option value="1.3333">4 : 3</option>
+          <option value="1.5">3 : 2</option>
+          <option value="1.7778">16 : 9</option>
+          <option value="1">Quadrat 1 : 1</option>
+        </select>
+      </label>
+      <div class="seg" id="exp-orient" role="group" aria-label="Ausrichtung">
+        <button type="button" data-o="auto">Auto</button>
+        <button type="button" data-o="land"><i class="o-land"></i>Quer</button>
+        <button type="button" data-o="port"><i class="o-port"></i>Hoch</button>
+      </div>
+    </div>
     <img id="export-img" alt="Vorschau des Bildes">
     <p class="dlg-name" id="export-name"></p>
     <div class="dlg-actions">
@@ -125,15 +148,15 @@
   </div>
 </div>
 
-<script src="lib/konva.min.js?v=2026.12.12-8"></script>
-<script src="lib/three.min.js?v=2026.12.12-8"></script>
-<script src="js/config.js?v=2026.12.12-8"></script>
-<script src="js/fields.js?v=2026.12.12-8"></script>
-<script src="js/equipment.js?v=2026.12.12-8"></script>
-<script src="js/state.js?v=2026.12.12-8"></script>
-<script src="js/editor.js?v=2026.12.12-8"></script>
-<script src="js/view3d.js?v=2026.12.12-8"></script>
-<script src="js/ui.js?v=2026.12.12-8"></script>
-<script src="js/app.js?v=2026.12.12-8"></script>
+<script src="lib/konva.min.js?v=2026.12.12-9"></script>
+<script src="lib/three.min.js?v=2026.12.12-9"></script>
+<script src="js/config.js?v=2026.12.12-9"></script>
+<script src="js/fields.js?v=2026.12.12-9"></script>
+<script src="js/equipment.js?v=2026.12.12-9"></script>
+<script src="js/state.js?v=2026.12.12-9"></script>
+<script src="js/editor.js?v=2026.12.12-9"></script>
+<script src="js/view3d.js?v=2026.12.12-9"></script>
+<script src="js/ui.js?v=2026.12.12-9"></script>
+<script src="js/app.js?v=2026.12.12-9"></script>
 </body>
 </html>

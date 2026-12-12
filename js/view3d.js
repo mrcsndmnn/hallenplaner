@@ -702,6 +702,22 @@
     renderer.render(scene, camera);
   }
 
+  // Größte Ausdehnung (NDC) der Hallenecken in der aktuellen Kamera; null, wenn Ecken hinter der Kamera liegen
+  function hallFit(view) {
+    camera.aspect = view;
+    camera.fov = cam.fov;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    var mx = 0, my = 0, ys = [0, 2.5], v = new T.Vector3(), cp = camera.matrixWorldInverse;
+    for (var i = 0; i < 8; i++) {
+      v.set(i & 1 ? L() + 0.4 : -0.4, ys[(i >> 2) & 1], i & 2 ? W() + 0.4 : -0.4);
+      if (v.clone().applyMatrix4(cp).z > -0.1) return null;
+      v.project(camera);
+      mx = Math.max(mx, Math.abs(v.x)); my = Math.max(my, Math.abs(v.y));
+    }
+    return { x: mx * 1.04, y: my * 1.04 };
+  }
+
   function resize() {
     if (!renderer) return;
     var w = el.clientWidth, h = el.clientHeight;
@@ -825,21 +841,39 @@
     isPicking: function () { return picking; },
     mode: function () { return cam.mode; },
     zoomBy: zoomBy,
-    exportPNG: function (scale) {
+    // opts: { ratio: Breite/Höhe oder null (= wie Bildschirm), longSide: px }
+    exportPNG: function (scale, opts) {
       if (!renderer) return null;
+      opts = opts || {};
       if (dirty) rebuild();
       var w = el.clientWidth, h = el.clientHeight, pr = renderer.getPixelRatio();
-      var target = Math.min(4096 / Math.max(w, h), scale || 3);
+      if (!w || !h) return null;
+      var view = w / h, ratio = opts.ratio || view;
+      var maxTex = (renderer.capabilities && renderer.capabilities.maxTextureSize) || 4096;
+      var long = Math.min(opts.longSide || 1300 * (scale || 3), maxTex, 4096);
+      var ow = ratio >= 1 ? long : Math.round(long * ratio);
+      var oh = ratio >= 1 ? Math.round(long / ratio) : long;
       if (selBox) selBox.visible = false;
-      renderer.setPixelRatio(target);
-      renderer.setSize(w, h, false);
+      renderer.setPixelRatio(1);
+      renderer.setSize(ow, oh, false);
+      // Zoomfaktor k (1 = wie am Bildschirm): bei schmalerem Format so weit aufweiten, dass das Gesehene
+      // vollständig bleibt – aber nur so weit, wie nötig ist, um die ganze Halle zu zeigen.
+      var kKeep = Math.min(1, ratio / view), k = kKeep, fit = hallFit(view);
+      if (fit) k = Math.max(kKeep, Math.min(1, Math.min(ratio / (view * fit.x), 1 / fit.y)));
+      camera.aspect = ratio;
+      camera.fov = 2 * Math.atan(Math.tan(cam.fov * Math.PI / 360) / k) * 180 / Math.PI;
+      camera.updateProjectionMatrix();
       renderer.render(scene, camera);
       var url = canvas.toDataURL('image/png');
+      camera.fov = cam.fov;
+      camera.aspect = view;
+      camera.updateProjectionMatrix();
       renderer.setPixelRatio(pr);
       renderer.setSize(w, h, false);
       if (selBox) selBox.visible = true;
       needsRender = true;
       return url;
-    }
+    },
+    aspect: function () { return el && el.clientHeight ? el.clientWidth / el.clientHeight : 1.5; }
   };
 })();

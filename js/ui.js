@@ -326,24 +326,73 @@
 
   // Bild-Export: Vorschau mit echtem PNG-Download (Blob) und – wo möglich – Teilen/In Fotos sichern
   var exportState = null;
-  function exportPNG() {
-    var url = is3D() ? HP.view3d.exportPNG(3) : E.exportPNG(3);
-    if (!url) return;
-    var name = is3D() ? S.fileName('png').replace('.png', '_3d.png') : S.fileName('png');
+  var EXP_KEY = 'hallenplaner.export';
+  var expOpts = { area: 'region', ratio: 'auto', orient: 'auto' };
+  try { var savedExp = JSON.parse(localStorage.getItem(EXP_KEY) || 'null'); if (savedExp) for (var k in expOpts) if (savedExp[k]) expOpts[k] = savedExp[k]; } catch (e) { /* egal */ }
+
+  // Ziel-Seitenverhältnis (Breite/Höhe) aus Format + Ausrichtung; null = wie Ausschnitt
+  function targetRatio(base) {
+    if (expOpts.ratio === 'auto') return null;
+    var r = parseFloat(expOpts.ratio) || 1;
+    var land = expOpts.orient === 'land' || (expOpts.orient === 'auto' && base >= 1);
+    return land ? r : 1 / r;
+  }
+
+  function renderExport() {
+    var three = is3D(), url, base;
+    if (three) {
+      base = HP.view3d.aspect();
+      url = HP.view3d.exportPNG(3, { ratio: targetRatio(base) });
+    } else {
+      base = E.exportAspect({ area: expOpts.area });
+      url = E.exportPNG(3, { area: expOpts.area, ratio: targetRatio(base) });
+    }
+    if (!url) return false;
+    var name = three ? S.fileName('png').replace('.png', '_3d.png') : S.fileName('png');
     var blob = dataURLtoBlob(url);
     if (exportState && exportState.obj) URL.revokeObjectURL(exportState.obj);
     exportState = { blob: blob, name: name, obj: URL.createObjectURL(blob) };
-    $('#export-img').src = exportState.obj;
-    $('#export-name').textContent = name;
+    var img = document.getElementById('export-img');
+    var nameEl = document.getElementById('export-name');
+    img.onload = function () {
+      img.onload = null;
+      nameEl.textContent = name + ' · ' + img.naturalWidth + ' × ' + img.naturalHeight + ' px (' + (img.naturalWidth >= img.naturalHeight ? 'Querformat' : 'Hochformat') + ')';
+    };
+    img.src = exportState.obj;
+    nameEl.textContent = name;
     var canShare = false;
     try {
       var f = new File([blob], name, { type: 'image/png' });
       canShare = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [f] }));
       exportState.file = f;
     } catch (e) { canShare = false; }
-    $('#export-share').hidden = !canShare;
-    $('#export-dlg').hidden = false;
-    $('#export-download').focus();
+    document.getElementById('export-share').hidden = !canShare;
+    return true;
+  }
+
+  function syncExportControls() {
+    document.getElementById('exp-area').value = expOpts.area;
+    document.getElementById('exp-ratio').value = expOpts.ratio;
+    document.getElementById('exp-area-wrap').hidden = is3D();
+    var fixed = expOpts.ratio !== 'auto' && expOpts.ratio !== '1';
+    Array.prototype.forEach.call(document.querySelectorAll('#exp-orient button'), function (b) {
+      b.classList.toggle('on', b.dataset.o === expOpts.orient);
+      b.disabled = !fixed;
+    });
+  }
+
+  function exportPNG() {
+    syncExportControls();
+    if (!renderExport()) return;
+    document.getElementById('export-dlg').hidden = false;
+    document.getElementById('export-download').focus();
+  }
+
+  function setExportOpt(key, val) {
+    expOpts[key] = val;
+    try { localStorage.setItem(EXP_KEY, JSON.stringify(expOpts)); } catch (e) { /* egal */ }
+    syncExportControls();
+    renderExport();
   }
   function closeExport() { $('#export-dlg').hidden = true; }
 
@@ -356,6 +405,11 @@
     $('#export-share').addEventListener('click', function () {
       if (!exportState || !exportState.file) return;
       navigator.share({ files: [exportState.file], title: exportState.name }).catch(function () { /* abgebrochen */ });
+    });
+    document.getElementById('exp-area').addEventListener('change', function () { setExportOpt('area', this.value); });
+    document.getElementById('exp-ratio').addEventListener('change', function () { setExportOpt('ratio', this.value); });
+    Array.prototype.forEach.call(document.querySelectorAll('#exp-orient button'), function (b) {
+      b.addEventListener('click', function () { setExportOpt('orient', b.dataset.o); });
     });
     $('#export-close').addEventListener('click', closeExport);
     $('#export-dlg').addEventListener('click', function (e) { if (e.target.id === 'export-dlg') closeExport(); });
