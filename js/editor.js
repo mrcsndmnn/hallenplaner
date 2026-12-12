@@ -18,6 +18,7 @@
   var spaceDown = false;
   var draggingNode = null;
   var draft = null;
+  var stackInfo = {};
 
   function emit(kind) { listeners.forEach(function (fn) { fn(kind); }); }
   function settings() { return S.doc.settings; }
@@ -88,8 +89,11 @@
   }
 
   // ---------------------------------------------------------------- Halle
+  var hallKey = '';
   function buildHall() {
     hallLayer.destroyChildren();
+    overlayLayer.destroyChildren();
+    hallKey = hallL() + 'x' + hallW();
     var L = hallL(), W = hallW(), wall = C.hall.wall;
     hallLayer.add(new Konva.Rect({ x: -wall, y: -wall, width: L + 2 * wall, height: W + 2 * wall, fill: C.hall.wallColor, cornerRadius: wall / 2 }));
     hallLayer.add(new Konva.Rect({ x: 0, y: 0, width: L, height: W, fill: C.hall.floor }));
@@ -255,9 +259,25 @@
           ctx.fillStrokeShape(shape);
         } });
       n.add(hit);
+      // Gestapelt: Schatten unter dem Gerät zeigt, dass es auf einem anderen liegt
+      var lift = stackInfo[it.id] && stackInfo[it.id].base > 0 ? Math.min(0.25, 0.06 + stackInfo[it.id].base * 0.12) : 0;
+      if (lift) {
+        n.add(new Konva.Rect({ x: -w / 2 + lift, y: -h / 2 + lift, width: w, height: h, fill: 'rgba(17,24,39,0.35)', cornerRadius: Math.min(w, h) * 0.1, listening: false }));
+      }
       var body = new Konva.Group({ listening: false });
       HP.equipment.drawInto(body, it);
       n.add(body);
+      // Lagen-Nummer bei gestapelten Geräten (2 = liegt auf einem anderen Gerät, 3 = darauf usw.)
+      var lv = stackInfo[it.id] ? stackInfo[it.id].level : 0;
+      if (lv > 0) {
+        var br = Math.max(0.05, Math.min(0.2, w / 2, h / 2));
+        var badge = new Konva.Group({ x: w / 2 - br, y: -h / 2 + br, rotation: -(it.rotation || 0), listening: false });
+        badge.add(new Konva.Circle({ radius: br, fill: '#1d4ed8', stroke: '#ffffff', strokeWidth: br * 0.15 }));
+        var bt = new Konva.Text({ text: String(lv + 1), fontSize: br * 1.3, fontStyle: 'bold', fontFamily: 'system-ui, sans-serif', fill: '#ffffff' });
+        bt.offsetX(bt.width() / 2); bt.offsetY(bt.height() / 2 - br * 0.05);
+        badge.add(bt);
+        n.add(badge);
+      }
       if (it.locked) n.opacity(0.92);
     }
     if (n && it.type !== 'line') bindTransform(n);
@@ -299,6 +319,8 @@
   }
 
   function render() {
+    if (hallKey !== hallL() + 'x' + hallW()) { buildHall(); fit(); }
+    stackInfo = HP.equipment.stack(S.doc.items);
     linesGroup.destroyChildren();
     equipGroup.destroyChildren();
     labelsGroup.destroyChildren();

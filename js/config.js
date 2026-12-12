@@ -13,7 +13,13 @@ HP.config = {
     wallColor: '#8d939a'
   },
 
-  // Trennvorhänge (x-Positionen in m)
+  // Hallentypen: Länge (x) × Breite (y) und Trennvorhänge
+  hallTypes: {
+    dreifach: { name: 'Dreifachhalle', length: 45, width: 27, dividers: [15, 30] },
+    einfach: { name: '1-Fach-Halle', length: 27, width: 15, dividers: [] }
+  },
+
+  // Trennvorhänge (x-Positionen in m) – werden aus dem Hallentyp gesetzt
   dividers: [15, 30],
   dividerColor: '#6b7280',
 

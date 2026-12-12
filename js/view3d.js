@@ -7,6 +7,7 @@
 
   var T = null;                       // THREE
   var el, canvas, renderer, scene, camera;
+  var sun = null, hallKey = '';
   var root, hallGroup, equipGroup, labelGroup, dividerGroup, selBox;
   var floorTex = null, floorSig = '';
   var visible = false, dirty = true, needsRender = true;
@@ -34,11 +35,43 @@
   }
   function shade(c, f) { return HP.equipment.shade(c, f); }
 
-  function box(g, w, h, d, x, y, z, color, o) {
+  // Dunkle Kanten machen einzelne Teile (z. B. gestapelte Geräte) unterscheidbar
+  function edgeMat(color) {
+    var key = 'edge' + color;
+    if (!matCache[key]) matCache[key] = new T.LineBasicMaterial({ color: shade(color, -0.55), transparent: true, opacity: 0.75 });
+    return matCache[key];
+  }
+  function addEdges(m, color) {
+    m.add(new T.LineSegments(new T.EdgesGeometry(m.geometry, 25), edgeMat(color)));
+  }
+  function box(g, w, h, d, x, y, z, color, o, noEdges) {
     var m = new T.Mesh(new T.BoxGeometry(w, h, d), mat(color, o));
     m.position.set(x, y, z);
     m.castShadow = true; m.receiveShadow = true;
+    if (!noEdges && !(o && o.transparent)) addEdges(m, color);
     g.add(m);
+    return m;
+  }
+  // Weiche Matte: abgerundeter Quader mit gepolsterten Kanten
+  function slab(g, w, d, hgt, c, y0) {
+    var b = Math.min(0.05, hgt * 0.3, w / 4, d / 4), r = Math.min(0.12, w / 4, d / 4);
+    var iw = w / 2 - b, id = d / 2 - b, rr = Math.max(0.001, Math.min(r, iw, id));
+    var sh = new T.Shape();
+    sh.moveTo(-iw + rr, -id); sh.lineTo(iw - rr, -id); sh.quadraticCurveTo(iw, -id, iw, -id + rr);
+    sh.lineTo(iw, id - rr); sh.quadraticCurveTo(iw, id, iw - rr, id);
+    sh.lineTo(-iw + rr, id); sh.quadraticCurveTo(-iw, id, -iw, id - rr);
+    sh.lineTo(-iw, -id + rr); sh.quadraticCurveTo(-iw, -id, -iw + rr, -id);
+    var geo = new T.ExtrudeGeometry(sh, { depth: Math.max(0.001, hgt - 2 * b), bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 4, curveSegments: 6 });
+    geo.rotateX(-Math.PI / 2);
+    geo.translate(0, b + (y0 || 0), 0);
+    var m = new T.Mesh(geo, mat(c, { roughness: 0.95 }));
+    m.castShadow = true; m.receiveShadow = true;
+    g.add(m);
+    // Naht rund um die Mitte der Seitenfläche
+    var seam = new T.Shape();
+    seam.moveTo(-w / 2, -d / 2); seam.lineTo(w / 2, -d / 2); seam.lineTo(w / 2, d / 2); seam.lineTo(-w / 2, d / 2); seam.lineTo(-w / 2, -d / 2);
+    var pts = seam.getPoints().map(function (p) { return new T.Vector3(p.x * 1.002, (y0 || 0) + hgt / 2, p.y * 1.002); });
+    g.add(new T.Line(new T.BufferGeometry().setFromPoints(pts), edgeMat(c)));
     return m;
   }
   function cyl(g, r1, r2, h, x, y, z, color, o, seg) {
@@ -74,8 +107,32 @@
   // ---------------------------------------------------------------- Geräte in 3D
   // Jede Funktion baut das Gerät in lokalen Koordinaten (Mittelpunkt am Boden, x = Länge, z = Breite)
   var build = {
-    softmat: function (g, w, d, hgt, c) { box(g, w, hgt, d, 0, hgt / 2, 0, c, { roughness: 0.95 }); },
-    mat: function (g, w, d, hgt, c) { box(g, w, hgt, d, 0, hgt / 2, 0, c, { roughness: 0.95 }); },
+    softmat: function (g, w, d, hgt, c) { slab(g, w, d, hgt, c); },
+    mat: function (g, w, d, hgt, c) { slab(g, w, d, hgt, c); },
+    // Langbank auf dem Kopf: Sitzfläche unten, Füße nach oben, Laufbalken obenauf
+    benchup: function (g, w, d, hgt, c) {
+      box(g, w, 0.05, d, 0, 0.025, 0, shade(c, -0.1));
+      var fx = w / 2 - Math.min(0.35, w * 0.15);
+      [-fx, fx].forEach(function (x) { box(g, 0.06, hgt - 0.13, d + 0.1, x, 0.05 + (hgt - 0.13) / 2, 0, shade(c, -0.35)); });
+      box(g, fx * 2 + 0.06, 0.08, 0.1, 0, hgt - 0.04, 0, shade(c, 0.1));
+    },
+    // Kastenmittelteil: offener Rahmen
+    boxmid: function (g, w, d, hgt, c) {
+      var t = 0.035;
+      box(g, w, hgt, t, 0, hgt / 2, -d / 2 + t / 2, c);
+      box(g, w, hgt, t, 0, hgt / 2, d / 2 - t / 2, c);
+      box(g, t, hgt, d - 2 * t, -w / 2 + t / 2, hgt / 2, 0, shade(c, -0.08));
+      box(g, t, hgt, d - 2 * t, w / 2 - t / 2, hgt / 2, 0, shade(c, -0.08));
+    },
+    // Kastenoberteil umgedreht: Leder unten, offener Holzrand nach oben
+    boxtopup: function (g, w, d, hgt, c) {
+      var t = 0.035, wood = '#c8955a';
+      box(g, w * 0.96, 0.05, d * 0.9, 0, 0.025, 0, c, { roughness: 0.6 });
+      box(g, w, hgt - 0.05, t, 0, 0.05 + (hgt - 0.05) / 2, -d / 2 + t / 2, wood);
+      box(g, w, hgt - 0.05, t, 0, 0.05 + (hgt - 0.05) / 2, d / 2 - t / 2, wood);
+      box(g, t, hgt - 0.05, d - 2 * t, -w / 2 + t / 2, 0.05 + (hgt - 0.05) / 2, 0, shade(wood, -0.08));
+      box(g, t, hgt - 0.05, d - 2 * t, w / 2 - t / 2, 0.05 + (hgt - 0.05) / 2, 0, shade(wood, -0.08));
+    },
     bench: function (g, w, d, hgt, c) {
       box(g, w, 0.05, d, 0, hgt - 0.025, 0, c);
       var fx = w / 2 - Math.min(0.35, w * 0.15);
@@ -266,17 +323,12 @@
     }
   };
 
-  function itemHeight(it) {
-    var def = HP.equipment.get(it.kind) || {};
-    if (it.kind === 'kasten') return Math.max(1, parseInt(it.parts, 10) || 5) * 0.2;
-    if (typeof it.height === 'number' && it.height > 0) return it.height;
-    return def.height || 0.3;
-  }
+  function itemHeight(it) { return HP.equipment.heightOf(it); }
 
   // ---------------------------------------------------------------- Boden mit Linien
   function floorSignature() {
     var st = S.doc.settings;
-    return JSON.stringify([S.doc.items.filter(function (i) { return i.type !== 'equip'; }), st.sports]);
+    return JSON.stringify([L(), W(), C.dividers, S.doc.items.filter(function (i) { return i.type !== 'equip'; }), st.sports]);
   }
 
   function drawFloor() {
@@ -345,6 +397,7 @@
     if (hallGroup) { root.remove(hallGroup); disposeTree(hallGroup); }
     hallGroup = new T.Group();
     var l = L(), w = W(), h = H();
+    if (sun) { sun.position.set(l / 2 - 12, 30, w / 2 + 14); sun.target.position.set(l / 2, 0, w / 2); sun.target.updateMatrixWorld(); }
     var floor = new T.Mesh(new T.PlaneGeometry(l, w), new T.MeshStandardMaterial({ map: drawFloor(), roughness: 0.85 }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(l / 2, 0, w / 2);
@@ -413,14 +466,18 @@
     if (equipGroup) { root.remove(equipGroup); disposeTree(equipGroup); }
     if (labelGroup) { root.remove(labelGroup); disposeTree(labelGroup); }
     equipGroup = new T.Group(); labelGroup = new T.Group();
+    var st = HP.equipment.stack(S.doc.items);
     S.doc.items.forEach(function (it) {
       if (it.type !== 'equip') return;
       var def = HP.equipment.get(it.kind);
       if (!def || !build[def.draw]) return;
       var g = new T.Group();
       var hgt = itemHeight(it);
-      build[def.draw](g, it.w, it.h, hgt, it.color || def.color, it);
-      g.position.set(it.x, 0, it.y);
+      var col = it.color || def.color;
+      if (st[it.id] && st[it.id].tint) col = shade(col, 0.22);
+      build[def.draw](g, it.w, it.h, hgt, col, it);
+      var base = st[it.id] ? st[it.id].base : 0;
+      g.position.set(it.x, base > 0 ? base + 0.004 : 0, it.y);
       g.rotation.y = -(it.rotation || 0) * RAD;
       g.userData.id = it.id;
       g.traverse(function (o) { o.userData.id = it.id; });
@@ -430,7 +487,7 @@
         var top = def.draw === 'rings' || def.draw === 'rope' ? Math.min(H() - 0.5, hgt + 0.6) : hgt;
         if (def.draw === 'rings') top = hgt + 0.5;
         var sp = labelSprite(text);
-        sp.position.set(it.x, top + 0.45, it.y);
+        sp.position.set(it.x, top + base + 0.45, it.y);
         labelGroup.add(sp);
       }
     });
@@ -451,18 +508,24 @@
   }
 
   function disposeTree(o) {
+    var cached = Object.keys(matCache).map(function (k) { return matCache[k]; });
     o.traverse(function (c) {
       if (c.geometry) c.geometry.dispose();
-      if (c.material && c.material.map) c.material.map.dispose();
-      if (c.material && (c.material.isSpriteMaterial || c.material.transparent || c.material.isLineBasicMaterial)) {
-        if (!Object.keys(matCache).some(function (k) { return matCache[k] === c.material; })) c.material.dispose();
-      }
+      var mats = Array.isArray(c.material) ? c.material : (c.material ? [c.material] : []);
+      mats.forEach(function (m) {
+        if (cached.indexOf(m) >= 0) return;
+        if (m.map && m.map !== floorTex) m.map.dispose();
+        m.dispose();
+      });
     });
   }
 
   function rebuild() {
     if (!renderer) return;
     if (floorSignature() !== floorSig) buildHall();
+    var key = L() + 'x' + W();
+    if (hallKey && key !== hallKey && cam.placed) preset('oblique');
+    hallKey = key;
     dividerGroup.visible = !!S.doc.settings.dividers;
     buildEquipment();
     dirty = false;
@@ -669,9 +732,7 @@
     camera = new T.PerspectiveCamera(50, 1, 0.1, 500);
 
     scene.add(new T.HemisphereLight('#ffffff', '#b9a988', 1.15));
-    var sun = new T.DirectionalLight('#ffffff', 1.25);
-    sun.position.set(L() / 2 - 12, 30, W() / 2 + 14);
-    sun.target.position.set(L() / 2, 0, W() / 2);
+    sun = new T.DirectionalLight('#ffffff', 1.25);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     var sc = sun.shadow.camera;
@@ -681,6 +742,7 @@
 
     root = new T.Group();
     scene.add(root);
+    hallKey = L() + 'x' + W();
     buildHall();
     bindPointer();
     if (window.ResizeObserver) new ResizeObserver(resize).observe(el);

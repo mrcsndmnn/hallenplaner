@@ -240,6 +240,11 @@ Alle Großgeräte als 3D-Körper mit Höhen (Kasten nach Teilezahl, Reck, Barren
 **Schritt 9 – Kleingeräte, Beschriftung, Schülerblick, Export** ✅
 Kleingeräte in 3D, Beschriftung und Nummer schweben über dem Gerät, „Schülerblick“ (Standort antippen, Augenhöhe 1,40 m, Umschauen durch Ziehen), „Bild“ und „Drucken“ verwenden in der 3D-Ansicht das 3D-Bild.
 
+**Ergänzungen (Dezember 2026)** ✅
+- Neue Geräte: **Langbank umgedreht** (Sitzfläche unten, Füße und Laufbalken oben), **Kastenmittelteil** (offener Rahmen), **Kastenoberteil umgedreht** (Leder unten, Öffnung oben)
+- Hallentyp **1-Fach-Halle** 27 × 15 m (Größe eines Hallendrittels) mit eigener Feldvorlage (1 × Volleyball, 2 × Badminton). Der Wechsel des Hallentyps ersetzt nur die Spielfelder; Geräte und eigene Linien bleiben, Rückgängig ist möglich.
+- **Stapeln:** Überlappen sich Geräte im Plan, liegt in 3D das spätere (weiter vorne liegende) auf dem früheren. Auflagen sind Matten, Bänke, Kastenteile, Bock und Sprungbrett; Wand-, Decken- und Standgeräte (Tore, Reck, Netz, Ringe …) stehen immer auf dem Boden. Unterscheidbarkeit: abgerundete Matten mit Naht, dunkle Kanten, gleichfarbige Lagen abwechselnd aufgehellt; in 2D Schatten und Lagen-Nummer, im Eigenschaften-Panel „Liegt auf …“.
+
 **Später (Ideen):** Texturen (z. B. aus Canva, nahtlos kachelbar) für Boden, Matten und Leder; detaillierte 3D-Modelle (glTF, Lizenz prüfen); Laufwege als Pfeile auch in 3D; Rundgang durch mehrere Aufbauten.
 
 **Später (Ideen, 2D):** eigene Hallenmaße per Formular, eigene Gerätegrafiken (SVG/PNG) hochladen, Stationskarten drucken, mehrere Aufbauten als Ablauf einer Stunde, Laufwege als Pfeile.

@@ -18,15 +18,34 @@
     };
   }
 
-  function newDoc() {
-    var items = HP.fields.defaults().map(function (f) { f.id = uid(); return f; });
-    return { app: 'hallenplaner', version: 1, title: '', hall: { length: C.hall.length, width: C.hall.width },
+  function hallOf(type) {
+    var t = C.hallTypes[type] ? type : 'dreifach', h = C.hallTypes[t];
+    return { type: t, length: h.length, width: h.width };
+  }
+  // Hallenmaße des Dokuments in die laufende Konfiguration übernehmen
+  function applyHall() {
+    var h = C.hallTypes[(S.doc && S.doc.hall && S.doc.hall.type) || 'dreifach'] || C.hallTypes.dreifach;
+    C.hall.length = h.length; C.hall.width = h.width;
+    C.dividers = h.dividers.slice();
+  }
+  function fieldItems(type) { return HP.fields.defaults(type).map(function (f) { f.id = uid(); return f; }); }
+  function snap() { return JSON.stringify({ items: S.doc.items, hall: S.doc.hall }); }
+  function restore(json) {
+    var o = JSON.parse(json);
+    S.doc.items = o.items; S.doc.hall = o.hall;
+    applyHall();
+  }
+
+  function newDoc(type) {
+    var items = fieldItems(type || 'dreifach');
+    return { app: 'hallenplaner', version: 1, title: '', hall: hallOf(type || 'dreifach'),
       settings: defaultSettings(), items: items };
   }
 
   function normalize(doc) {
     if (!doc || typeof doc !== 'object' || !Array.isArray(doc.items)) throw new Error('Keine gültige Hallenplaner-Datei.');
-    var d = { app: 'hallenplaner', version: 1, title: String(doc.title || ''), hall: doc.hall || { length: C.hall.length, width: C.hall.width },
+    var d = { app: 'hallenplaner', version: 1, title: String(doc.title || ''),
+      hall: hallOf(doc.hall && doc.hall.type ? doc.hall.type : (doc.hall && doc.hall.length < 40 ? 'einfach' : 'dreifach')),
       settings: defaultSettings(), items: [] };
     var s = doc.settings || {};
     Object.keys(d.settings).forEach(function (k) {
@@ -56,6 +75,7 @@
         try { S.doc = normalize(JSON.parse(saved)); } catch (e) { S.doc = null; }
       }
       if (!S.doc) S.doc = newDoc();
+      applyHall();
       undoStack = []; redoStack = [];
     },
 
@@ -70,9 +90,10 @@
 
     // Änderung an den Elementen mit Rückgängig-Schritt
     change: function (fn) {
-      var before = JSON.stringify(S.doc.items);
+      var before = snap();
       fn(S.doc);
-      var after = JSON.stringify(S.doc.items);
+      applyHall();
+      var after = snap();
       if (before === after) { emit('items'); return; }
       undoStack.push(before);
       if (undoStack.length > C.historyLimit) undoStack.shift();
@@ -102,24 +123,39 @@
     canRedo: function () { return redoStack.length > 0; },
     undo: function () {
       if (!undoStack.length) return;
-      redoStack.push(JSON.stringify(S.doc.items));
-      S.doc.items = JSON.parse(undoStack.pop());
+      redoStack.push(snap());
+      restore(undoStack.pop());
       S.save(); emit('items');
     },
     redo: function () {
       if (!redoStack.length) return;
-      undoStack.push(JSON.stringify(S.doc.items));
-      S.doc.items = JSON.parse(redoStack.pop());
+      undoStack.push(snap());
+      restore(redoStack.pop());
       S.save(); emit('items');
     },
 
+    hallType: function () { return S.doc.hall.type; },
+    // Hallentyp wechseln: Spielfelder werden durch die Vorlage der neuen Halle ersetzt,
+    // Geräte und eigene Linien bleiben erhalten (Rückgängig möglich)
+    setHallType: function (type) {
+      if (!C.hallTypes[type] || type === S.doc.hall.type) return;
+      S.doc.settings.region = 'all';
+      S.change(function (d) {
+        d.hall = hallOf(type);
+        d.items = d.items.filter(function (i) { return !(i.type === 'field' || (i.sport && i.type !== 'equip')); }).concat(fieldItems(type));
+      });
+    },
+
     reset: function () {
-      S.doc = newDoc();
+      var type = S.doc ? S.doc.hall.type : 'dreifach';
+      S.doc = newDoc(type);
+      applyHall();
       undoStack = []; redoStack = [];
       S.save(); emit('load');
     },
     load: function (data) {
       S.doc = normalize(data);
+      applyHall();
       undoStack = []; redoStack = [];
       S.save(); emit('load');
     },

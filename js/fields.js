@@ -116,11 +116,18 @@
     build: function (sport) { return builders[sport](); },
 
     // Vorschlag für die Anordnung in der Dreifeldhalle
-    defaults: function () {
-      var H = C.hall, cx = H.length / 2, cy = H.width / 2, list = [];
+    defaults: function (type) {
+      var H = C.hallTypes[type || 'dreifach'] || C.hallTypes.dreifach, cx = H.length / 2, cy = H.width / 2, list = [];
       function add(sport, x, y, rot) {
         list.push({ type: 'field', sport: sport, x: x, y: y, rotation: rot || 0,
           color: C.sportColors[sport], width: C.lineWidth });
+      }
+      if (type === 'einfach') {
+        // 1-Fach-Halle 27 × 15 m: ein Volleyballfeld, zwei Badmintonfelder (längs)
+        add('volleyball', cx, cy, 0);
+        add('badminton', cx, cy - H.width / 4, 0);
+        add('badminton', cx, cy + H.width / 4, 0);
+        return list;
       }
       add('handball', cx, cy, 0);
       add('basketball', cx, cy, 0);

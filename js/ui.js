@@ -148,6 +148,11 @@
         h += '<label class="field-row">Höhe 3D (m)<input type="number" data-key="height" min="0.01" max="7" step="0.05" value="' + String(Math.round(hv * 100) / 100) + '"></label>';
       }
       h += '</div>';
+      var stk = HP.equipment.stack(S.doc.items)[it.id];
+      if (stk && stk.under) {
+        var u = S.find(stk.under), un = u ? (HP.equipment.get(u.kind) || {}).name : '';
+        h += '<p class="hint">Liegt in 3D auf: <b>' + esc(un) + '</b> (Unterkante ' + fmt(stk.base, 2) + ' m). „Nach hinten“ legt es darunter.</p>';
+      }
       h += '<button class="act wide" data-act="resetSize"' + (it.locked ? ' disabled' : '') + '>Originalmaß (' + fmt(def.w, 2) + (def.round ? ' m Ø' : ' × ' + fmt(def.h, 2) + ' m') + ')</button>';
     } else if (it.type === 'field') {
       h += '<label class="field-row" style="margin-top:8px">Linienbreite (cm)<input type="number" data-key="width" min="1" max="50" step="1" value="' + Math.round((it.width || C.lineWidth) * 100) + '"></label>';
@@ -242,7 +247,7 @@
     $('#tg-rot').setAttribute('aria-pressed', !!st.rotationSnap);
     $('#tg-lock').setAttribute('aria-pressed', !!st.lockLines);
     Array.prototype.forEach.call(document.querySelectorAll('.tool'), function (b) { b.classList.toggle('active', b.dataset.tool === E.tool()); });
-    $('#region').value = st.region || 'all';
+    $('#region').value = S.hallType() === 'einfach' ? 'einfach' : (st.region || 'all');
     var hint = $('#tool-hint'), t = E.tool();
     if (t === 'select') { hint.hidden = true; }
     else {
@@ -371,7 +376,17 @@
     $('#btn-zin').addEventListener('click', function () { E.zoomBy(1.25); });
     $('#btn-zout').addEventListener('click', function () { E.zoomBy(0.8); });
     $('#btn-fit').addEventListener('click', function () { E.fit(); });
-    $('#region').addEventListener('change', function (e) { S.setting('region', e.target.value); E.fit(); });
+    $('#region').addEventListener('change', function (e) {
+      var v = e.target.value;
+      E.select(null);
+      if (v === 'einfach') {
+        S.setHallType('einfach');
+      } else {
+        if (S.hallType() !== 'dreifach') S.setHallType('dreifach');
+        S.setting('region', v);
+      }
+      E.fit();
+    });
     $('#sport-toggles').addEventListener('click', function (e) {
       var b = e.target.closest('.chip');
       if (!b) return;

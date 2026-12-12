@@ -31,6 +31,8 @@ Der vollständige Bauplan steht in [BAUPLAN.md](BAUPLAN.md).
 - `field`: `sport, x, y, rotation, color, width` (Linien werden aus `fields.js` erzeugt)
 - `line`: `x1, y1, x2, y2, color, width, dash` · `rect`: `x, y, w, h, rotation, …` · `circle`: `x, y, r, …` · `arc`: `x, y, r, start, end, rotation, …`
 - `equip`: `kind, x, y, w, h, rotation, color, label, number, parts`, optional `height` (3D)
+- `doc.hall.type`: `dreifach` (45 × 27) oder `einfach` (27 × 15); Maße/Trennvorhänge kommen aus `HP.config.hallTypes` und werden per `applyHall()` in `HP.config.hall`/`dividers` übernommen. Undo-Schritte enthalten Elemente **und** Hallentyp.
+- Stapeln: `HP.equipment.stack(items)` liefert je Gerät `base` (Unterkante), `level`, `under`; genutzt von 2D (Schatten, Lagen-Nummer) und 3D (Höhe).
 - optional: `sport` (bei aufgelösten Feldlinien), `locked`
 
 Jede Änderung an Elementen läuft über `HP.state.change(fn)` (erzeugt einen Undo-Schritt); danach zeichnet der Editor neu.

@@ -59,12 +59,17 @@
     <aside id="palette" aria-label="Ansicht und Gerätepalette">
       <section class="pal-sec">
         <h2>Ansicht</h2>
-        <label class="field-row">Bereich
+        <label class="field-row">Halle / Bereich
           <select id="region">
-            <option value="all">Ganze Halle (27 × 45 m)</option>
-            <option value="1">Hallendrittel 1</option>
-            <option value="2">Hallendrittel 2</option>
-            <option value="3">Hallendrittel 3</option>
+            <optgroup label="Dreifachhalle 45 × 27 m">
+              <option value="all">Ganze Halle</option>
+              <option value="1">Hallendrittel 1</option>
+              <option value="2">Hallendrittel 2</option>
+              <option value="3">Hallendrittel 3</option>
+            </optgroup>
+            <optgroup label="Einzelhalle">
+              <option value="einfach">1-Fach-Halle (27 × 15 m)</option>
+            </optgroup>
           </select>
         </label>
         <div id="sport-toggles" class="chips"></div>

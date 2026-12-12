@@ -7,15 +7,17 @@ Browserbasierter Editor zum Planen von Geräteaufbauten in der Sporthalle – f�
 
 ## Funktionen
 
-- Dreifeldhalle 27 × 45 m, maßstabsgetreu, mit Hallenteilung bei 15 m und 30 m; Ansicht „ganze Halle“ oder ein Hallendrittel
+- Dreifachhalle 45 × 27 m, maßstabsgetreu, mit Hallenteilung bei 15 m und 30 m; Ansicht „ganze Halle“ oder ein Hallendrittel
+- **1-Fach-Halle** 27 × 15 m (Größe eines Hallendrittels) mit Volleyball- und zwei Badmintonfeldern
 - Spielfelder für Handball, Basketball, Volleyball (3 quer) und Badminton (6 quer), je Sportart ein-/ausblendbar
 - Felder verschieben, um 90° drehen, umfärben, „Gruppe auflösen“ für einzelne Linien
 - Eigene Linien, Rechtecke und Kreise (Farbe, Breite, gestrichelt)
-- 25 Geräte (Groß- und Kleingeräte): einfügen per Antippen oder Ziehen, verschieben, drehen (15°-Schritte), skalieren, Originalmaß, Beschriftung, Nummer, Duplizieren, Sperren, Reihenfolge
+- 28 Geräte (Groß- und Kleingeräte, u. a. Langbank umgedreht, Kastenmittelteil, Kastenoberteil umgedreht): einfügen per Antippen oder Ziehen, verschieben, drehen (15°-Schritte), skalieren, Originalmaß, Beschriftung, Nummer, Duplizieren, Sperren, Reihenfolge
 - Raster 0,5 m mit Einrasten, Maßstabsleiste, Ebene „Hallenlinien“ sperrbar
 - Rückgängig/Wiederholen, automatisches Zwischenspeichern im Browser
 - Speichern/Öffnen als `.json`, Export als PNG, Druckansicht (A4 quer)
 - **3D-Ansicht** (Knopf „3D“): Halle und Geräte räumlich, drehen/zoomen/verschieben, Ansichten „Schräg“, „Von oben“, „Tribüne“ und **Schülerblick** auf Augenhöhe; Höhe je Gerät einstellbar; Bild und Druck auch aus 3D
+- **Stapeln:** Geräte, die sich überlappen, liegen in 3D aufeinander (z. B. zwei Weichböden, Bank über Bank, Kastenoberteil auf Kastenmittelteil). Die Reihenfolge („Nach vorne“/„Nach hinten“) bestimmt, was oben liegt. In 2D zeigen Schatten und eine Lagen-Nummer gestapelte Geräte an.
 
 ## Bedienung
 
