@@ -338,36 +338,52 @@
     return land ? r : 1 / r;
   }
 
+  // iPad/iPhone: Safari begrenzt den Canvas-Speicher stark – daher kleinere Bilder
+  var IOS = /iP(ad|hone|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var EXPORT_LONG = IOS ? 2800 : 3900;      // 2D: lange Bildseite in px (A4 mit ca. 240 dpi)
+  var EXPORT_LONG_3D = IOS ? 2048 : 3900;   // 3D
+
+  var exportSeq = 0;
   function renderExport() {
-    var three = is3D(), url, base;
+    var three = is3D(), cv, base;
     if (three) {
       base = HP.view3d.aspect();
-      url = HP.view3d.exportPNG(3, { ratio: targetRatio(base) });
+      cv = HP.view3d.exportCanvas(3, { ratio: targetRatio(base), longSide: EXPORT_LONG_3D });
     } else {
       base = E.exportAspect({ area: expOpts.area });
-      url = E.exportPNG(3, { area: expOpts.area, ratio: targetRatio(base) });
+      cv = E.exportCanvas(2, { area: expOpts.area, ratio: targetRatio(base), longSide: EXPORT_LONG });
     }
-    if (!url) return false;
+    if (!cv) return false;
     var name = three ? S.fileName('png').replace('.png', '_3d.png') : S.fileName('png');
-    var blob = dataURLtoBlob(url);
-    if (exportState && exportState.obj) URL.revokeObjectURL(exportState.obj);
-    exportState = { blob: blob, name: name, obj: URL.createObjectURL(blob) };
-    var img = document.getElementById('export-img');
+    var seq = ++exportSeq, w = cv.width, h = cv.height;
     var nameEl = document.getElementById('export-name');
-    img.onload = function () {
-      img.onload = null;
-      nameEl.textContent = name + ' · ' + img.naturalWidth + ' × ' + img.naturalHeight + ' px (' + (img.naturalWidth >= img.naturalHeight ? 'Querformat' : 'Hochformat') + ')';
+    nameEl.textContent = name + ' · wird erstellt …';
+    setExportBusy(true);
+    var done = function (blob) {
+      cv.width = cv.height = 0;            // Canvas-Speicher sofort freigeben
+      if (seq !== exportSeq) return;       // inzwischen neu angefordert
+      if (!blob) { nameEl.textContent = 'Bild konnte nicht erstellt werden.'; return; }
+      if (exportState && exportState.obj) URL.revokeObjectURL(exportState.obj);
+      exportState = { blob: blob, name: name, obj: URL.createObjectURL(blob) };
+      document.getElementById('export-img').src = exportState.obj;
+      nameEl.textContent = name + ' · ' + w + ' × ' + h + ' px (' + (w >= h ? 'Querformat' : 'Hochformat') + ')';
+      var canShare = false;
+      try {
+        var f = new File([blob], name, { type: 'image/png' });
+        canShare = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [f] }));
+        exportState.file = f;
+      } catch (e) { canShare = false; }
+      document.getElementById('export-share').hidden = !canShare;
+      setExportBusy(false);
     };
-    img.src = exportState.obj;
-    nameEl.textContent = name;
-    var canShare = false;
-    try {
-      var f = new File([blob], name, { type: 'image/png' });
-      canShare = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [f] }));
-      exportState.file = f;
-    } catch (e) { canShare = false; }
-    document.getElementById('export-share').hidden = !canShare;
+    if (cv.toBlob) cv.toBlob(done, 'image/png');
+    else done(dataURLtoBlob(cv.toDataURL('image/png')));
     return true;
+  }
+
+  function setExportBusy(b) {
+    document.getElementById('export-download').disabled = b;
+    document.getElementById('export-share').disabled = b;
   }
 
   function syncExportControls() {
@@ -417,7 +433,7 @@
   }
 
   function printView() {
-    var url = is3D() ? HP.view3d.exportPNG(2) : E.exportPNG(2, { title: '' });
+    var url = is3D() ? HP.view3d.exportPNG(2, { longSide: Math.min(2600, EXPORT_LONG_3D) }) : E.exportPNG(2, { title: '', longSide: Math.min(2600, EXPORT_LONG) });
     $('#print-title').textContent = S.doc.title || 'Hallenaufbau';
     var img = $('#print-img');
     img.onload = function () { img.onload = null; window.print(); };

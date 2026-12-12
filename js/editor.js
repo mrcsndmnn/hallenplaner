@@ -882,8 +882,24 @@
     return c.width / c.height;
   }
 
+  // Alle sichtbaren Ebenen direkt in EINE Zeichenfläche zeichnen. (Konvas toDataURL legt je Ebene zwei
+  // zusätzliche Canvas in voller Größe an – das sprengt auf dem iPad den Canvas-Speicher von Safari.)
+  function drawLayersTo(w, h, pr) {
+    var SC = hallLayer.getCanvas().constructor;
+    var kc = new SC({ width: w, height: h, pixelRatio: pr });
+    [hallLayer, contentLayer, overlayLayer].forEach(function (layer) {
+      if (!layer.isVisible()) return;
+      var clear = layer.clearBeforeDraw();
+      layer.clearBeforeDraw(false);
+      layer.drawScene(kc);
+      layer.clearBeforeDraw(clear);
+    });
+    return kc._canvas;
+  }
+
   // opts: { title, area: 'region'|'view', ratio: Breite/Höhe oder null (= wie Ausschnitt), longSide: px }
-  function exportPNG(pixelRatio, opts) {
+  // Liefert ein Canvas-Element; der Aufrufer gibt es nach Gebrauch frei (width = height = 0).
+  function exportCanvas(pixelRatio, opts) {
     opts = opts || {};
     pixelRatio = pixelRatio || 3;
     var c = exportBox(opts);
@@ -898,7 +914,7 @@
     }
     var longSide = opts.longSide || 1300 * pixelRatio;
     var ppm = longSide / pixelRatio / Math.max(E.width, E.height);
-    var keep = { scale: scale, x: stage.x(), y: stage.y(), w: stage.width(), h: stage.height() };
+    var keep = { scale: scale, x: stage.x(), y: stage.y() };
     var sel = selectedId;
     // Abgedunkelte Nachbarbereiche bleiben sichtbar, wenn das Format über den Hallenbereich hinausreicht
     tr.nodes([]); handlesGroup.visible(false); draftGroup.visible(false); dimGroup.visible(opts.area !== 'view' && !!opts.ratio);
@@ -911,20 +927,29 @@
     }
     var bg = new Konva.Rect({ x: E.x, y: E.y, width: E.width, height: E.height, fill: '#ffffff' });
     hallLayer.add(bg); bg.moveToBottom();
-    stage.size({ width: Math.round(E.width * ppm), height: Math.round(E.height * ppm) });
     stage.scale({ x: ppm, y: ppm });
     stage.position({ x: -E.x * ppm, y: -E.y * ppm });
-    var url = stage.toDataURL({ pixelRatio: pixelRatio, mimeType: 'image/png' });
-    bg.destroy();
-    if (extra) extra.destroy();
-    handlesGroup.visible(true); draftGroup.visible(true); dimGroup.visible(true);
-    stage.size({ width: keep.w, height: keep.h });
-    scale = keep.scale;
-    stage.scale({ x: scale, y: scale });
-    stage.position({ x: keep.x, y: keep.y });
-    selectedId = sel;
-    applyTransformer();
-    afterView();
+    var canvas;
+    try {
+      canvas = drawLayersTo(Math.round(E.width * ppm), Math.round(E.height * ppm), pixelRatio);
+    } finally {
+      bg.destroy();
+      if (extra) extra.destroy();
+      handlesGroup.visible(true); draftGroup.visible(true); dimGroup.visible(true);
+      scale = keep.scale;
+      stage.scale({ x: scale, y: scale });
+      stage.position({ x: keep.x, y: keep.y });
+      selectedId = sel;
+      applyTransformer();
+      afterView();
+    }
+    return canvas;
+  }
+
+  function exportPNG(pixelRatio, opts) {
+    var cv = exportCanvas(pixelRatio, opts);
+    var url = cv.toDataURL('image/png');
+    cv.width = cv.height = 0;
     return url;
   }
 
@@ -965,6 +990,7 @@
     setNoRotationSnap: setNoRotationSnap,
     setSpace: setSpace,
     exportPNG: exportPNG,
+    exportCanvas: exportCanvas,
     exportAspect: exportAspect,
     stage: function () { return stage; }
   };

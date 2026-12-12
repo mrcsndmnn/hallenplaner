@@ -40,6 +40,10 @@ Jede Änderung an Elementen läuft über `HP.state.change(fn)` (erzeugt einen Un
 ## Stand
 
 Schritte 1–9 aus dem Bauplan sind umgesetzt (7–9 = 3D-Ansicht). Die 3D-Szene wird bei jeder Änderung aus `HP.state.doc` neu aufgebaut; 3D-Koordinaten: x = Hallenlänge, z = 2D-y, y = Höhe. Offene Punkte und Ideen: siehe Abschnitte 9 („Später“) und 11 in `BAUPLAN.md`.
+## iPad / Safari
+
+- Safari auf iPad/iPhone hat ein enges Limit für Canvas-Speicher. Bild-Export daher **nie** über `stage.toDataURL()` (legt je Ebene zwei Canvas in voller Größe an), sondern über `HP.editor.exportCanvas()` bzw. `HP.view3d.exportCanvas()`: eine einzige Zeichenfläche, nach `toBlob` sofort mit `width = height = 0` freigeben. Auf iOS kleinere Bildgrößen (2D 2800 px, 3D 2048 px).
+
 
 ## Veröffentlichen
 

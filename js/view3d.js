@@ -842,7 +842,8 @@
     mode: function () { return cam.mode; },
     zoomBy: zoomBy,
     // opts: { ratio: Breite/Höhe oder null (= wie Bildschirm), longSide: px }
-    exportPNG: function (scale, opts) {
+    // Liefert eine 2D-Canvas-Kopie; der Aufrufer gibt sie nach Gebrauch frei (width = height = 0).
+    exportCanvas: function (scale, opts) {
       if (!renderer) return null;
       opts = opts || {};
       if (dirty) rebuild();
@@ -854,24 +855,36 @@
       var ow = ratio >= 1 ? long : Math.round(long * ratio);
       var oh = ratio >= 1 ? Math.round(long / ratio) : long;
       if (selBox) selBox.visible = false;
-      renderer.setPixelRatio(1);
-      renderer.setSize(ow, oh, false);
       // Zoomfaktor k (1 = wie am Bildschirm): bei schmalerem Format so weit aufweiten, dass das Gesehene
       // vollständig bleibt – aber nur so weit, wie nötig ist, um die ganze Halle zu zeigen.
       var kKeep = Math.min(1, ratio / view), k = kKeep, fit = hallFit(view);
       if (fit) k = Math.max(kKeep, Math.min(1, Math.min(ratio / (view * fit.x), 1 / fit.y)));
-      camera.aspect = ratio;
-      camera.fov = 2 * Math.atan(Math.tan(cam.fov * Math.PI / 360) / k) * 180 / Math.PI;
-      camera.updateProjectionMatrix();
-      renderer.render(scene, camera);
-      var url = canvas.toDataURL('image/png');
-      camera.fov = cam.fov;
-      camera.aspect = view;
-      camera.updateProjectionMatrix();
-      renderer.setPixelRatio(pr);
-      renderer.setSize(w, h, false);
-      if (selBox) selBox.visible = true;
-      needsRender = true;
+      var out = document.createElement('canvas');
+      try {
+        renderer.setPixelRatio(1);
+        renderer.setSize(ow, oh, false);
+        camera.aspect = ratio;
+        camera.fov = 2 * Math.atan(Math.tan(cam.fov * Math.PI / 360) / k) * 180 / Math.PI;
+        camera.updateProjectionMatrix();
+        renderer.render(scene, camera);
+        out.width = ow; out.height = oh;
+        out.getContext('2d').drawImage(canvas, 0, 0);
+      } finally {
+        camera.fov = cam.fov;
+        camera.aspect = view;
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(pr);
+        renderer.setSize(w, h, false);
+        if (selBox) selBox.visible = true;
+        needsRender = true;
+      }
+      return out;
+    },
+    exportPNG: function (scale, opts) {
+      var cv = this.exportCanvas(scale, opts);
+      if (!cv) return null;
+      var url = cv.toDataURL('image/png');
+      cv.width = cv.height = 0;
       return url;
     },
     aspect: function () { return el && el.clientHeight ? el.clientWidth / el.clientHeight : 1.5; }
