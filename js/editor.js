@@ -161,7 +161,7 @@
       var i = parseInt(region, 10) - 1;
       if (i >= 0 && i < b.length - 1) return { x: b[i] - 0.3, y: -wall - RULER, width: b[i + 1] - b[i] + 0.6, height: W + 2 * wall + RULER };
     }
-    return { x: -wall - RULER, y: -wall - RULER, width: L + 2 * wall + RULER, height: W + 2 * wall + RULER };
+    return { x: -wall - RULER, y: -wall - RULER, width: L + 2 * wall + RULER + 1, height: W + 2 * wall + RULER };
   }
 
   function applySettings() {

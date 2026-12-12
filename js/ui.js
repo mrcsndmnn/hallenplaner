@@ -284,9 +284,48 @@
 
   function is3D() { return HP.view3d && HP.view3d.isVisible(); }
 
+  function dataURLtoBlob(url) {
+    var parts = url.split(','), bin = atob(parts[1]), n = bin.length, arr = new Uint8Array(n);
+    for (var i = 0; i < n; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: 'image/png' });
+  }
+
+  // Bild-Export: Vorschau mit echtem PNG-Download (Blob) und – wo möglich – Teilen/In Fotos sichern
+  var exportState = null;
   function exportPNG() {
-    if (is3D()) download(HP.view3d.exportPNG(3), S.fileName('png').replace('.png', '_3d.png'));
-    else download(E.exportPNG(3), S.fileName('png'));
+    var url = is3D() ? HP.view3d.exportPNG(3) : E.exportPNG(3);
+    if (!url) return;
+    var name = is3D() ? S.fileName('png').replace('.png', '_3d.png') : S.fileName('png');
+    var blob = dataURLtoBlob(url);
+    if (exportState && exportState.obj) URL.revokeObjectURL(exportState.obj);
+    exportState = { blob: blob, name: name, obj: URL.createObjectURL(blob) };
+    $('#export-img').src = exportState.obj;
+    $('#export-name').textContent = name;
+    var canShare = false;
+    try {
+      var f = new File([blob], name, { type: 'image/png' });
+      canShare = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [f] }));
+      exportState.file = f;
+    } catch (e) { canShare = false; }
+    $('#export-share').hidden = !canShare;
+    $('#export-dlg').hidden = false;
+    $('#export-download').focus();
+  }
+  function closeExport() { $('#export-dlg').hidden = true; }
+
+  function bindExport() {
+    $('#export-download').addEventListener('click', function () {
+      if (!exportState) return;
+      if (window.navigator.msSaveOrOpenBlob) { window.navigator.msSaveOrOpenBlob(exportState.blob, exportState.name); return; }
+      download(exportState.obj, exportState.name);
+    });
+    $('#export-share').addEventListener('click', function () {
+      if (!exportState || !exportState.file) return;
+      navigator.share({ files: [exportState.file], title: exportState.name }).catch(function () { /* abgebrochen */ });
+    });
+    $('#export-close').addEventListener('click', closeExport);
+    $('#export-dlg').addEventListener('click', function (e) { if (e.target.id === 'export-dlg') closeExport(); });
+    window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('#export-dlg').hidden) closeExport(); });
   }
 
   function printView() {
@@ -441,6 +480,7 @@
       bindProps();
       bindKeys();
       bind3D();
+      bindExport();
       $('#title').value = S.doc.title || '';
       if (window.matchMedia && window.matchMedia('(orientation: portrait) and (max-width: 1100px)').matches) $('#app').classList.add('palette-closed');
       $('#btn-palette').setAttribute('aria-pressed', !$('#app').classList.contains('palette-closed'));
