@@ -367,7 +367,7 @@
       g.save();
       if (it.type === 'field') {
         g.translate(it.x, it.y); g.rotate((it.rotation || 0) * RAD);
-        HP.fields.build(it.sport).forEach(function (p) { prim(p, it.color, it.width || C.lineWidth); });
+        HP.fields.build(it.sport, it).forEach(function (p) { prim(p, it.color, it.width || C.lineWidth); });
       } else if (it.type === 'line') {
         g.beginPath(); g.moveTo(it.x1, it.y1); g.lineTo(it.x2, it.y2);
         g.lineCap = 'round';

@@ -150,7 +150,7 @@
     }
     var name;
     if (it.type === 'equip') name = (HP.equipment.get(it.kind) || {}).name || 'Gerät';
-    else if (it.type === 'field') name = C.sportNames[it.sport] + 'feld';
+    else if (it.type === 'field') name = it.sport === 'center' ? 'Mittelkreis' : C.sportNames[it.sport] + 'feld';
     else name = TYPE_NAMES[it.type] + (it.sport ? ' (' + C.sportNames[it.sport] + ')' : '');
     h += '<div class="item-name">' + esc(name) + (it.locked ? ' 🔒' : '') + '</div>';
 
@@ -183,7 +183,13 @@
       h += '<button class="act wide" data-act="resetSize"' + (it.locked ? ' disabled' : '') + '>Originalmaß (' + fmt(def.w, 2) + (def.round ? ' m Ø' : ' × ' + fmt(def.h, 2) + ' m') + ')</button>';
     } else if (it.type === 'field') {
       h += '<label class="field-row" style="margin-top:8px">Linienbreite (cm)<input type="number" data-key="width" min="1" max="50" step="1" value="' + Math.round((it.width || C.lineWidth) * 100) + '"></label>';
-      h += '<p class="hint">Das Feld lässt sich als Ganzes verschieben und in 90°-Schritten drehen. „Gruppe auflösen“ macht jede Linie einzeln bearbeitbar.</p>';
+      if (it.sport === 'center') {
+        h += '<div class="row2"><label class="field-row">Radius (m)<input type="number" data-key="r" min="0.1" max="13" step="0.1" value="' + String(Math.round((it.r || C.centerCircle.r) * 100) / 100) + '"></label>' +
+          '<div class="field-row">Durchmesser<span style="padding:12px 0;color:var(--text)">' + fmt(2 * (it.r || C.centerCircle.r), 2) + ' m</span></div></div>';
+        h += '<button class="act wide" data-act="centerHall">In die Hallenmitte setzen</button>';
+      } else {
+        h += '<p class="hint">Das Feld lässt sich als Ganzes verschieben und in 90°-Schritten drehen. „Gruppe auflösen“ macht jede Linie einzeln bearbeitbar.</p>';
+      }
     } else {
       h += '<div style="margin-top:8px">' + strokeControls(it.width, it.dash) + '</div>';
       if (it.type === 'rect') {
@@ -258,6 +264,7 @@
       else if (a === 'ungroup') E.ungroup();
       else if (a === 'delete') E.removeSelected();
       else if (a === 'resetSize') E.resetSize();
+      else if (a === 'centerHall') E.update({ x: C.hall.length / 2, y: C.hall.width / 2 });
     });
   }
 
@@ -457,6 +464,7 @@
       }
       E.fit();
     });
+    $('#btn-center').addEventListener('click', function () { E.insertCenterCircle(); });
     $('#sport-toggles').addEventListener('click', function (e) {
       var b = e.target.closest('.chip');
       if (!b) return;

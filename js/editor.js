@@ -264,7 +264,7 @@
     var common = { id: it.id, name: 'item', draggable: !it.locked };
     if (it.type === 'field') {
       n = new Konva.Group(Object.assign({ x: it.x, y: it.y, rotation: it.rotation || 0 }, common));
-      HP.fields.build(it.sport).forEach(function (p) { n.add(primitive(p, it.color, it.width || C.lineWidth)); });
+      HP.fields.build(it.sport, it).forEach(function (p) { n.add(primitive(p, it.color, it.width || C.lineWidth)); });
     } else if (it.type === 'line') {
       n = new Konva.Line(Object.assign({ points: [it.x1, it.y1, it.x2, it.y2], stroke: it.color, strokeWidth: it.width, lineCap: 'round', dash: dashOf(it), dashEnabled: !!it.dash }, common));
       strokeNodes.push(n);
@@ -740,6 +740,16 @@
     select(item.id);
   }
 
+  // Mittelkreis in der Hallenmitte einfügen (als Feld: verschieb-, färb- und löschbar)
+  function insertCenterCircle() {
+    var cc = C.centerCircle || { r: 1.8, color: '#111827' };
+    var item = { id: S.uid(), type: 'field', sport: 'center', x: hallL() / 2, y: hallW() / 2, rotation: 0, color: cc.color, width: C.lineWidth, r: cc.r };
+    if (tool !== 'select') setTool('select');
+    if (settings().lockLines) S.setting('lockLines', false);
+    S.change(function (d) { d.items.push(item); });
+    select(item.id);
+  }
+
   function removeSelected() {
     var it = selected();
     if (!it || it.locked) return;
@@ -813,7 +823,7 @@
   function ungroup() {
     var it = selected();
     if (!it || it.type !== 'field') return;
-    var prims = HP.fields.build(it.sport), out = [];
+    var prims = HP.fields.build(it.sport, it), out = [];
     var r = it.rotation || 0;
     function P(x, y) { var q = rot(x, y, r); return { x: round(it.x + q.x), y: round(it.y + q.y) }; }
     prims.forEach(function (p) {
@@ -913,6 +923,7 @@
     cancelDraft: cancelDraft,
     update: update,
     insertEquipment: insertEquipment,
+    insertCenterCircle: insertCenterCircle,
     removeSelected: removeSelected,
     duplicateSelected: duplicateSelected,
     rotateSelected: rotateSelected,

@@ -37,7 +37,9 @@ HP.config = {
     volleyball: '#f08c00',
     badminton: '#2b9348'
   },
+  centerCircle: { r: 1.8, color: '#111827' },   // Mittelkreis: Radius (m) und Farbe
   sportNames: {
+    center: 'Mittelkreis',
     handball: 'Handball',
     basketball: 'Basketball',
     volleyball: 'Volleyball',

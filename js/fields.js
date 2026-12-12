@@ -105,7 +105,13 @@
     return out;
   }
 
-  var builders = { handball: handball, basketball: basketball, volleyball: volleyball, badminton: badminton };
+  // ---------- Mittelkreis (frei einfügbar, Radius einstellbar) ----------
+  function center(it) {
+    var r = it && it.r > 0 ? it.r : 1.8;
+    return [circle(0, 0, r), line(-0.15, 0, 0.15, 0), line(0, -0.15, 0, 0.15)];
+  }
+
+  var builders = { handball: handball, basketball: basketball, volleyball: volleyball, badminton: badminton, center: center };
 
   HP.fields = {
     sports: ['handball', 'basketball', 'volleyball', 'badminton'],
@@ -113,7 +119,7 @@
       handball: [40, 20], basketball: [28, 15], volleyball: [18, 9], badminton: [13.4, 6.1]
     },
 
-    build: function (sport) { return builders[sport](); },
+    build: function (sport, it) { return builders[sport] ? builders[sport](it) : []; },
 
     // Vorschlag für die Anordnung in der Dreifeldhalle
     defaults: function (type) {

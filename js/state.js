@@ -142,7 +142,7 @@
       S.doc.settings.region = 'all';
       S.change(function (d) {
         d.hall = hallOf(type);
-        d.items = d.items.filter(function (i) { return !(i.type === 'field' || (i.sport && i.type !== 'equip')); }).concat(fieldItems(type));
+        d.items = d.items.filter(function (i) { return i.sport === 'center' || !(i.type === 'field' || (i.sport && i.type !== 'equip')); }).concat(fieldItems(type));
       });
     },
 
