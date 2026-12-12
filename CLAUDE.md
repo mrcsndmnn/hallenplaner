@@ -40,3 +40,8 @@ Jede Änderung an Elementen läuft über `HP.state.change(fn)` (erzeugt einen Un
 ## Stand
 
 Schritte 1–9 aus dem Bauplan sind umgesetzt (7–9 = 3D-Ansicht). Die 3D-Szene wird bei jeder Änderung aus `HP.state.doc` neu aufgebaut; 3D-Koordinaten: x = Hallenlänge, z = 2D-y, y = Höhe. Offene Punkte und Ideen: siehe Abschnitte 9 („Später“) und 11 in `BAUPLAN.md`.
+
+## Veröffentlichen
+
+- GitHub Pages veröffentlicht automatisch aus `main` (https://mrcsndmnn.github.io/hallenplaner/).
+- Bei **jeder** Änderung die Versionsnummer in `index.html` erhöhen (alle `?v=…`-Anhänge und `hallenplaner-version`), sonst zeigen Browser noch zwischengespeicherte alte Dateien.
