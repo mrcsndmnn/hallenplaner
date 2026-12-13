@@ -275,6 +275,7 @@
     $('#btn-redo').disabled = !S.canRedo();
     $('#btn-dup').disabled = !it;
     $('#btn-del').disabled = !it || !!it.locked;
+    $('#btn-clear').disabled = !equipIn(currentRegion()).some(function (x) { return !x.locked; });
     $('#btn-rot').disabled = !it || !!it.locked || it.type === 'circle';
     $('#tg-grid').setAttribute('aria-pressed', !!st.grid);
     $('#tg-snap').setAttribute('aria-pressed', !!st.snap);
@@ -432,8 +433,176 @@
     window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('#export-dlg').hidden) closeExport(); });
   }
 
+  // ---------------------------------------------------------------- Bereich, Halle leeren, Materialliste
+  // Liegt der Mittelpunkt des Geräts im Bereich? region: 'all' oder '1'..'3' (Hallendrittel)
+  function inRegion(it, region) {
+    if (!region || region === 'all' || S.hallType() !== 'dreifach') return true;
+    var b = [0].concat(C.dividers, [C.hall.length]), i = parseInt(region, 10) - 1;
+    if (!(i >= 0 && i < b.length - 1)) return true;
+    var last = i === b.length - 2;
+    return it.x >= b[i] && (last ? it.x <= b[i + 1] : it.x < b[i + 1]);
+  }
+  function regionName(region) {
+    if (!region || region === 'all' || S.hallType() !== 'dreifach') return 'ganze Halle';
+    return 'Hallendrittel ' + region;
+  }
+  function currentRegion() { return S.doc.settings.region || 'all'; }
+  function equipIn(region) {
+    return S.doc.items.filter(function (it) { return it.type === 'equip' && inRegion(it, region); });
+  }
+
+  function clearHall() {
+    var region = currentRegion();
+    var list = equipIn(region), free = list.filter(function (it) { return !it.locked; });
+    var where = regionName(region);
+    if (!list.length) { window.alert('Im Bereich „' + where + '“ stehen keine Geräte.'); return; }
+    if (!free.length) { window.alert('Alle Geräte im Bereich „' + where + '“ sind gesperrt und bleiben stehen.'); return; }
+    var msg = (free.length === 1 ? '1 Gerät' : free.length + ' Geräte') + ' aus „' + where + '“ entfernen?\n\n' +
+      'Linien und Spielfelder bleiben erhalten.' + (free.length < list.length ? ' Gesperrte Geräte (' + (list.length - free.length) + ') bleiben stehen.' : '') +
+      '\nMit „Zurück“ lässt sich das rückgängig machen.';
+    if (!window.confirm(msg)) return;
+    var ids = {};
+    free.forEach(function (it) { ids[it.id] = true; });
+    E.select(null);
+    S.change(function (d) { d.items = d.items.filter(function (x) { return !ids[x.id]; }); });
+  }
+
+  // Geräte zu Zeilen zusammenfassen: umgedrehte Bank = Langbank, Kasten nach Teilen getrennt
+  function materialRows(region) {
+    var EQ = HP.equipment, rows = {}, order = [];
+    equipIn(region).forEach(function (it) {
+      var def = EQ.get(it.kind);
+      if (!def) return;
+      var base = def.material ? EQ.get(def.material) || def : def;
+      var key = base.id, name = base.name;
+      if (base.id === 'kasten') { var n = it.parts || def.parts || 5; key += '|' + n; name += ' (' + n + '-teilig)'; }
+      var r = rows[key];
+      if (!r) {
+        r = rows[key] = { key: key, name: name, cat: base.cat, count: 0, flipped: 0, nums: [], labels: [], idx: EQ.list.indexOf(base) };
+        order.push(r);
+      }
+      r.count++;
+      if (def.material) r.flipped++;
+      if (it.number !== '' && it.number != null && r.nums.indexOf(String(it.number)) < 0) r.nums.push(String(it.number));
+      if (it.label && r.labels.indexOf(it.label) < 0) r.labels.push(it.label);
+    });
+    order.sort(function (a, b) { return a.idx - b.idx || a.key.localeCompare(b.key, 'de', { numeric: true }); });
+    order.forEach(function (r) {
+      var d = [];
+      if (r.flipped) d.push('davon ' + r.flipped + ' umgedreht');
+      if (r.nums.length) d.push('Nr. ' + r.nums.sort(function (a, b) { return a.localeCompare(b, 'de', { numeric: true }); }).join(', '));
+      if (r.labels.length) d.push(r.labels.join(', '));
+      r.detail = d.join(' · ');
+    });
+    return order;
+  }
+  var CAT_NAMES = { gross: 'Großgeräte', klein: 'Kleingeräte' };
+  function materialGroups(rows) {
+    var g = [];
+    ['gross', 'klein'].forEach(function (c) {
+      var r = rows.filter(function (x) { return (x.cat || 'gross') === c; });
+      if (r.length) g.push({ name: CAT_NAMES[c], rows: r });
+    });
+    return g;
+  }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  var matRegion = 'all';
+  function materialText(region) {
+    var rows = materialRows(region), total = 0, out = [];
+    out.push('Materialliste' + (S.doc.title ? ' – ' + S.doc.title : ''));
+    out.push(HP.config.hallTypes[S.hallType()].name + ', ' + regionName(region));
+    materialGroups(rows).forEach(function (g) {
+      out.push('', g.name + ':');
+      g.rows.forEach(function (r) { total += r.count; out.push('  ' + r.count + ' × ' + r.name + (r.detail ? ' (' + r.detail + ')' : '')); });
+    });
+    if (!rows.length) out.push('', 'Keine Geräte.');
+    else out.push('', 'Gesamt: ' + total + (total === 1 ? ' Gerät' : ' Geräte'));
+    return out.join('\n');
+  }
+
+  function renderMaterial() {
+    var rows = materialRows(matRegion), total = 0, h = '';
+    materialGroups(rows).forEach(function (g) {
+      h += '<h3>' + esc(g.name) + '</h3><table>';
+      g.rows.forEach(function (r) {
+        total += r.count;
+        h += '<tr><td class="n">' + r.count + ' ×</td><td>' + esc(r.name) + (r.detail ? '<br><span class="d">' + esc(r.detail) + '</span>' : '') + '</td></tr>';
+      });
+      h += '</table>';
+    });
+    h = rows.length ? h + '<p class="mat-sum">Gesamt: ' + total + (total === 1 ? ' Gerät' : ' Geräte') + '</p>'
+      : '<p class="mat-empty">Im Bereich „' + esc(regionName(matRegion)) + '“ sind keine Geräte eingeplant.</p>';
+    document.getElementById('mat-list').innerHTML = h;
+    document.getElementById('mat-print').disabled = !rows.length;
+    document.getElementById('mat-copy').disabled = !rows.length;
+    document.getElementById('mat-msg').textContent = '';
+  }
+
+  function openMaterial() {
+    var region = currentRegion(), sel = document.getElementById('mat-scope');
+    var multi = S.hallType() === 'dreifach' && region !== 'all';
+    sel.innerHTML = multi
+      ? '<option value="' + region + '">Aktuelle Ansicht: ' + esc(regionName(region)) + '</option><option value="all">Ganze Halle</option>'
+      : '<option value="all">Ganze Halle</option>';
+    document.getElementById('mat-scope-wrap').hidden = !multi;
+    matRegion = multi ? region : 'all';
+    sel.value = matRegion;
+    renderMaterial();
+    document.getElementById('mat-dlg').hidden = false;
+    document.getElementById('mat-close').focus();
+  }
+  function closeMaterial() { document.getElementById('mat-dlg').hidden = true; }
+
+  function printMaterial() {
+    var rows = materialRows(matRegion), total = 0;
+    var h = '<p class="meta">' + esc(HP.config.hallTypes[S.hallType()].name + ' · ' + regionName(matRegion)) + '</p>';
+    materialGroups(rows).forEach(function (g) {
+      h += '<h2>' + esc(g.name) + '</h2><table><tr><th class="chk"></th><th class="n">Anzahl</th><th>Gerät</th><th>Hinweis</th></tr>';
+      g.rows.forEach(function (r) {
+        total += r.count;
+        h += '<tr><td class="chk"><span></span></td><td class="n">' + r.count + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.detail || '') + '</td></tr>';
+      });
+      h += '</table>';
+    });
+    h += '<p class="meta" style="margin-top:4mm"><b>Gesamt: ' + total + (total === 1 ? ' Gerät' : ' Geräte') + '</b></p>';
+    document.getElementById('print-mat').innerHTML = h;
+    document.getElementById('print-title').textContent = 'Materialliste' + (S.doc.title ? ' – ' + S.doc.title : '');
+    var area = document.getElementById('print-area');
+    area.classList.add('mat');
+    var done = function () { area.classList.remove('mat'); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    window.print();
+  }
+
+  function copyMaterial() {
+    var text = materialText(matRegion), msg = document.getElementById('mat-msg');
+    var ok = function () { msg.textContent = 'Liste kopiert – z. B. in den Stundenentwurf einfügen.'; };
+    var fallback = function () {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+      var res = false;
+      try { res = document.execCommand('copy'); } catch (e) { res = false; }
+      ta.remove();
+      msg.textContent = res ? 'Liste kopiert – z. B. in den Stundenentwurf einfügen.' : 'Kopieren hat nicht geklappt.';
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, fallback);
+    else fallback();
+  }
+
+  function bindMaterial() {
+    document.getElementById('mat-scope').addEventListener('change', function () { matRegion = this.value; renderMaterial(); });
+    document.getElementById('mat-print').addEventListener('click', printMaterial);
+    document.getElementById('mat-copy').addEventListener('click', copyMaterial);
+    document.getElementById('mat-close').addEventListener('click', closeMaterial);
+    document.getElementById('mat-dlg').addEventListener('click', function (e) { if (e.target.id === 'mat-dlg') closeMaterial(); });
+    window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !document.getElementById('mat-dlg').hidden) closeMaterial(); });
+  }
+
   function printView() {
     var url = is3D() ? HP.view3d.exportPNG(2, { longSide: Math.min(2600, EXPORT_LONG_3D) }) : E.exportPNG(2, { title: '', longSide: Math.min(2600, EXPORT_LONG) });
+    document.getElementById('print-area').classList.remove('mat');
     $('#print-title').textContent = S.doc.title || 'Hallenaufbau';
     var img = $('#print-img');
     img.onload = function () { img.onload = null; window.print(); };
@@ -506,6 +675,8 @@
     $('#btn-save').addEventListener('click', saveJSON);
     $('#btn-png').addEventListener('click', exportPNG);
     $('#btn-print').addEventListener('click', printView);
+    $('#btn-mat').addEventListener('click', openMaterial);
+    $('#btn-clear').addEventListener('click', clearHall);
     $('#title').addEventListener('input', function (e) { S.setTitle(e.target.value); });
 
     Array.prototype.forEach.call(document.querySelectorAll('.tool'), function (b) {
@@ -550,6 +721,8 @@
       var tag = (e.target.tagName || '').toUpperCase();
       var typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
       var mod = e.ctrlKey || e.metaKey, k = e.key;
+      // Solange ein Dialog offen ist, wirken die Tastenkürzel nicht auf den Plan
+      if (!document.getElementById('export-dlg').hidden || !document.getElementById('mat-dlg').hidden) return;
       if (mod && (k === 's' || k === 'S')) { e.preventDefault(); saveJSON(); return; }
       if (typing) { if (k === 'Escape') e.target.blur(); return; }
       if (mod && (k === 'z' || k === 'Z')) { e.preventDefault(); if (e.shiftKey) S.redo(); else S.undo(); return; }
@@ -586,6 +759,7 @@
       bindKeys();
       bind3D();
       bindExport();
+      bindMaterial();
       $('#title').value = S.doc.title || '';
       if (window.matchMedia && window.matchMedia('(orientation: portrait) and (max-width: 1100px)').matches) $('#app').classList.add('palette-closed');
       $('#btn-palette').setAttribute('aria-pressed', !$('#app').classList.contains('palette-closed'));

@@ -10,8 +10,8 @@
 <meta name="bingbot" content="noindex, nofollow, noarchive, nosnippet">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
-<meta name="hallenplaner-version" content="2026.12.12-10">
-<link rel="stylesheet" href="css/style.css?v=2026.12.12-10">
+<meta name="hallenplaner-version" content="2026.12.13-1">
+<link rel="stylesheet" href="css/style.css?v=2026.12.13-1">
 </head>
 <body>
 <div id="app">
@@ -26,6 +26,7 @@
       <button class="tb" id="btn-save" title="Aufbau speichern (.json) – Strg+S"><span class="ic">💾</span><span class="lb">Speichern</span></button>
       <button class="tb" id="btn-png" title="Als Bild exportieren (PNG)"><span class="ic">🖼</span><span class="lb">Bild</span></button>
       <button class="tb" id="btn-print" title="Drucken (A4 quer)"><span class="ic">🖨</span><span class="lb">Drucken</span></button>
+      <button class="tb" id="btn-mat" title="Materialliste der Geräte anzeigen, drucken oder kopieren"><span class="ic">📋</span><span class="lb">Material</span></button>
       <input type="file" id="file-input" accept=".json,application/json" hidden>
     </div>
     <div class="tb-group tb-title">
@@ -43,6 +44,7 @@
       <button class="tb" id="btn-dup" title="Duplizieren – Strg+D"><span class="ic">⧉</span><span class="lb">Kopie</span></button>
       <button class="tb" id="btn-rot" title="Um 90° drehen"><span class="ic">⟳</span><span class="lb">90°</span></button>
       <button class="tb danger" id="btn-del" title="Löschen – Entf"><span class="ic">🗑</span><span class="lb">Löschen</span></button>
+      <button class="tb danger" id="btn-clear" title="Halle leeren: alle Geräte im aktuellen Bereich entfernen (Linien und Spielfelder bleiben)"><span class="ic">🧹</span><span class="lb">Leeren</span></button>
     </div>
     <div class="tb-group only2d">
       <button class="tb toggle" id="tg-grid" title="Raster 0,5 m ein-/ausblenden"><span class="ic">▦</span><span class="lb">Raster</span></button>
@@ -78,7 +80,7 @@
         <button class="act wide" id="btn-center" style="width:100%;margin-top:8px">◯ Mittelkreis einfügen</button>
       </section>
       <section class="pal-sec" id="equip-palette"></section>
-      <p class="pal-hint">Version 2026.12.12-10<br>Gerät antippen = in die Mitte einfügen.<br>Gerät auf die Halle ziehen = dort einfügen.</p>
+      <p class="pal-hint">Version 2026.12.13-1<br>Gerät antippen = in die Mitte einfügen.<br>Gerät auf die Halle ziehen = dort einfügen.</p>
     </aside>
 
     <div id="stage-wrap">
@@ -107,9 +109,26 @@
 <div id="print-area" aria-hidden="true">
   <h1 id="print-title"></h1>
   <img id="print-img" alt="">
+  <div id="print-mat"></div>
 </div>
 
 <div id="drag-ghost" hidden><img alt=""></div>
+
+<div id="mat-dlg" hidden role="dialog" aria-modal="true" aria-labelledby="mat-title">
+  <div class="dlg">
+    <h2 id="mat-title">Materialliste</h2>
+    <label id="mat-scope-wrap">Bereich
+      <select id="mat-scope"></select>
+    </label>
+    <div id="mat-list"></div>
+    <div class="dlg-actions">
+      <button class="act primary" id="mat-print">🖨 Drucken</button>
+      <button class="act" id="mat-copy">📋 Kopieren</button>
+      <button class="act" id="mat-close">Schließen</button>
+    </div>
+    <p class="mat-msg" id="mat-msg"></p>
+  </div>
+</div>
 
 <div id="export-dlg" hidden role="dialog" aria-modal="true" aria-labelledby="export-title">
   <div class="dlg">
@@ -148,15 +167,15 @@
   </div>
 </div>
 
-<script src="lib/konva.min.js?v=2026.12.12-10"></script>
-<script src="lib/three.min.js?v=2026.12.12-10"></script>
-<script src="js/config.js?v=2026.12.12-10"></script>
-<script src="js/fields.js?v=2026.12.12-10"></script>
-<script src="js/equipment.js?v=2026.12.12-10"></script>
-<script src="js/state.js?v=2026.12.12-10"></script>
-<script src="js/editor.js?v=2026.12.12-10"></script>
-<script src="js/view3d.js?v=2026.12.12-10"></script>
-<script src="js/ui.js?v=2026.12.12-10"></script>
-<script src="js/app.js?v=2026.12.12-10"></script>
+<script src="lib/konva.min.js?v=2026.12.13-1"></script>
+<script src="lib/three.min.js?v=2026.12.13-1"></script>
+<script src="js/config.js?v=2026.12.13-1"></script>
+<script src="js/fields.js?v=2026.12.13-1"></script>
+<script src="js/equipment.js?v=2026.12.13-1"></script>
+<script src="js/state.js?v=2026.12.13-1"></script>
+<script src="js/editor.js?v=2026.12.13-1"></script>
+<script src="js/view3d.js?v=2026.12.13-1"></script>
+<script src="js/ui.js?v=2026.12.13-1"></script>
+<script src="js/app.js?v=2026.12.13-1"></script>
 </body>
 </html>
