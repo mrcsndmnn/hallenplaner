@@ -328,7 +328,7 @@
   // Bild-Export: Vorschau mit echtem PNG-Download (Blob) und – wo möglich – Teilen/In Fotos sichern
   var exportState = null;
   var EXP_KEY = 'hallenplaner.export';
-  var expOpts = { area: 'region', ratio: 'auto', orient: 'auto' };
+  var expOpts = { area: 'region', ratio: 'auto', orient: 'auto', withList: false, printList: false, printListPos: 'side' };
   try { var savedExp = JSON.parse(localStorage.getItem(EXP_KEY) || 'null'); if (savedExp) for (var k in expOpts) if (savedExp[k]) expOpts[k] = savedExp[k]; } catch (e) { /* egal */ }
 
   // Ziel-Seitenverhältnis (Breite/Höhe) aus Format + Ausrichtung; null = wie Ausschnitt
@@ -345,14 +345,96 @@
   var EXPORT_LONG_3D = IOS ? 2048 : 3900;   // 3D
 
   var exportSeq = 0;
+  // Aufteilung Plan | Materialliste im Bild. Liefert Maße des Gesamtbilds und des Planbereichs.
+  function listLayout(base, long) {
+    var Rf = targetRatio(base), land = Rf ? Rf >= 1 : base >= 1, f = land ? 0.3 : 0.32;
+    var planRatio = Rf ? (land ? Rf * (1 - f) : Rf / (1 - f)) : base;
+    var finalRatio = Rf || (land ? planRatio / (1 - f) : planRatio * (1 - f));
+    var W = finalRatio >= 1 ? long : Math.round(long * finalRatio);
+    var H = finalRatio >= 1 ? Math.round(long / finalRatio) : long;
+    var pw = land ? Math.round(W * (1 - f)) : W, ph = land ? H : Math.round(H * (1 - f));
+    return { land: land, W: W, H: H, pw: pw, ph: ph, planRatio: pw / ph };
+  }
+
+  // Materialliste als Textblock auf ein Canvas zeichnen (Bild-Export)
+  function drawMaterialPanel(ctx, x, y, w, h, region, cols) {
+    var rows = materialRows(region), total = 0, lines = [];
+    lines.push({ t: 'Materialliste', k: 'h' });
+    lines.push({ t: regionName(region).replace(/^g/, 'G'), k: 'm' });
+    materialGroups(rows).forEach(function (g) {
+      lines.push({ t: g.name, k: 'g' });
+      g.rows.forEach(function (r) {
+        total += r.count;
+        lines.push({ t: r.count + ' × ' + r.name, k: 'r' });
+        if (r.detail) r.detail.split(' · ').forEach(function (d) { lines.push({ t: d, k: 'd' }); });
+      });
+    });
+    lines.push({ t: rows.length ? 'Gesamt: ' + total + (total === 1 ? ' Gerät' : ' Geräte') : 'Keine Geräte eingeplant.', k: 's' });
+    ctx.save();
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#d6dbe3';
+    var lw = Math.max(2, Math.round(Math.min(w, h) * 0.004));
+    if (w < h || cols === 1) ctx.fillRect(x, y, lw, h); else ctx.fillRect(x, y, w, lw);
+    var pad = Math.min(w, h) * 0.06, perCol = Math.ceil((lines.length - 2) / cols);
+    // Spalte für jede Zeile festlegen; Umbruch nie vor einer Hinweiszeile
+    var body = lines.slice(2), col = 0, inCol = 0;
+    body.forEach(function (l, i) {
+      if (inCol >= perCol && col < cols - 1 && l.k !== 'd') { col++; inCol = 0; }
+      l.col = col; inCol++;
+    });
+    var colW = (w - 2 * pad - (cols - 1) * pad) / cols;
+    var LH = { h: 1.9, m: 1.5, g: 1.7, r: 1.35, d: 1.25, s: 1.7 }, SZ = { h: 1.35, m: 0.85, g: 0.9, r: 1, d: 0.78, s: 1 };
+    // Schriftgröße: alles muss in die Höhe passen, aber nicht riesig werden
+    var colUnits = [], maxCol = 0;
+    body.forEach(function (l) { colUnits[l.col] = (colUnits[l.col] || 0) + LH[l.k]; maxCol = Math.max(maxCol, colUnits[l.col]); });
+    var headUnits = LH.h + LH.m + 0.6;
+    var fs = Math.min((h - 2 * pad) / (headUnits + maxCol), colW / 13, (w - 2 * pad) / 16);
+    fs = Math.max(Math.min(fs, 0.016 * Math.max(ctx.canvas.width, ctx.canvas.height)), 6);
+    var fit = function (t, maxW) {
+      if (ctx.measureText(t).width <= maxW) return t;
+      while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
+      return t + '…';
+    };
+    var font = function (k) {
+      var wt = (k === 'h' || k === 'g' || k === 's') ? '700 ' : '400 ';
+      ctx.font = wt + Math.round(fs * SZ[k]) + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      ctx.fillStyle = k === 'd' || k === 'm' ? '#5b6472' : k === 'g' ? '#1d4ed8' : '#111827';
+    };
+    ctx.textBaseline = 'alphabetic';
+    var cy = y + pad;
+    [lines[0], lines[1]].forEach(function (l) { font(l.k); cy += fs * LH[l.k]; ctx.fillText(fit(l.t, w - 2 * pad), x + pad, cy - fs * 0.35); });
+    cy += fs * 0.6;
+    var top = cy, c = 0;
+    body.forEach(function (l) {
+      if (l.col !== c) { c = l.col; cy = top; }
+      var cx = x + pad + c * (colW + pad) + (l.k === 'd' ? fs * 1.2 : 0);
+      font(l.k); cy += fs * LH[l.k];
+      ctx.fillText(fit(l.t, colW - (l.k === 'd' ? fs * 1.2 : 0)), cx, cy - fs * 0.35);
+    });
+    ctx.restore();
+  }
+
   function renderExport() {
-    var three = is3D(), cv, base;
-    if (three) {
-      base = HP.view3d.aspect();
-      cv = HP.view3d.exportCanvas(3, { ratio: targetRatio(base), longSide: EXPORT_LONG_3D });
-    } else {
-      base = E.exportAspect({ area: expOpts.area });
-      cv = E.exportCanvas(2, { area: expOpts.area, ratio: targetRatio(base), longSide: EXPORT_LONG });
+    var three = is3D(), cv, base, lay = null, long = three ? EXPORT_LONG_3D : EXPORT_LONG;
+    base = three ? HP.view3d.aspect() : E.exportAspect({ area: expOpts.area });
+    var planOpts = { ratio: targetRatio(base), longSide: long };
+    if (expOpts.withList) {
+      lay = listLayout(base, long);
+      planOpts = { ratio: lay.planRatio, longSide: Math.max(lay.pw, lay.ph) };
+    }
+    if (three) cv = HP.view3d.exportCanvas(3, planOpts);
+    else { planOpts.area = expOpts.area; cv = E.exportCanvas(2, planOpts); }
+    if (cv && lay) {
+      // Plan und Materialliste in ein Bild setzen
+      var out = document.createElement('canvas');
+      out.width = lay.W; out.height = lay.H;
+      var ctx = out.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, lay.W, lay.H);
+      ctx.drawImage(cv, 0, 0, lay.pw, lay.ph);
+      cv.width = cv.height = 0;
+      if (lay.land) drawMaterialPanel(ctx, lay.pw, 0, lay.W - lay.pw, lay.H, currentRegion(), 1);
+      else drawMaterialPanel(ctx, 0, lay.ph, lay.W, lay.H - lay.ph, currentRegion(), lay.W > 1.6 * (lay.H - lay.ph) ? 2 : 1);
+      cv = out;
     }
     if (!cv) return false;
     var name = three ? S.fileName('png').replace('.png', '_3d.png') : S.fileName('png');
@@ -391,6 +473,7 @@
     document.getElementById('exp-area').value = expOpts.area;
     document.getElementById('exp-ratio').value = expOpts.ratio;
     document.getElementById('exp-area-wrap').hidden = is3D();
+    document.getElementById('exp-list').checked = !!expOpts.withList;
     var fixed = expOpts.ratio !== 'auto' && expOpts.ratio !== '1';
     Array.prototype.forEach.call(document.querySelectorAll('#exp-orient button'), function (b) {
       b.classList.toggle('on', b.dataset.o === expOpts.orient);
@@ -425,6 +508,7 @@
     });
     document.getElementById('exp-area').addEventListener('change', function () { setExportOpt('area', this.value); });
     document.getElementById('exp-ratio').addEventListener('change', function () { setExportOpt('ratio', this.value); });
+    document.getElementById('exp-list').addEventListener('change', function () { setExportOpt('withList', this.checked); });
     Array.prototype.forEach.call(document.querySelectorAll('#exp-orient button'), function (b) {
       b.addEventListener('click', function () { setExportOpt('orient', b.dataset.o); });
     });
@@ -554,24 +638,35 @@
   }
   function closeMaterial() { document.getElementById('mat-dlg').hidden = true; }
 
-  function printMaterial() {
-    var rows = materialRows(matRegion), total = 0;
-    var h = '<p class="meta">' + esc(HP.config.hallTypes[S.hallType()].name + ' · ' + regionName(matRegion)) + '</p>';
+  function materialHTML(region) {
+    var rows = materialRows(region), total = 0;
+    var h = '<p class="meta">' + esc(HP.config.hallTypes[S.hallType()].name + ' · ' + regionName(region)) + '</p>';
     materialGroups(rows).forEach(function (g) {
       h += '<h2>' + esc(g.name) + '</h2><table><tr><th class="chk"></th><th class="n">Anzahl</th><th>Gerät</th><th>Hinweis</th></tr>';
       g.rows.forEach(function (r) {
         total += r.count;
-        h += '<tr><td class="chk"><span></span></td><td class="n">' + r.count + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.detail || '') + '</td></tr>';
+        h += '<tr><td class="chk"><span></span></td><td class="n">' + r.count + '</td><td>' + esc(r.name) + (r.detail ? '<span class="dd"><br>' + esc(r.detail) + '</span>' : '') + '</td><td>' + esc(r.detail || '') + '</td></tr>';
       });
       h += '</table>';
     });
-    h += '<p class="meta" style="margin-top:4mm"><b>Gesamt: ' + total + (total === 1 ? ' Gerät' : ' Geräte') + '</b></p>';
-    document.getElementById('print-mat').innerHTML = h;
-    document.getElementById('print-title').textContent = 'Materialliste' + (S.doc.title ? ' – ' + S.doc.title : '');
+    h += rows.length ? '<p class="meta sum"><b>Gesamt: ' + total + (total === 1 ? ' Gerät' : ' Geräte') + '</b></p>' : '<p class="meta">Keine Geräte eingeplant.</p>';
+    return h;
+  }
+
+  // Druckbereich vorbereiten: mode 'plan' | 'mat'; withList: 'side' | 'page' | false
+  function setPrintMode(mode, withList) {
     var area = document.getElementById('print-area');
-    area.classList.add('mat');
-    var done = function () { area.classList.remove('mat'); window.removeEventListener('afterprint', done); };
+    area.classList.remove('mat', 'with-list', 'side', 'page');
+    if (mode === 'mat') area.classList.add('mat');
+    if (withList) area.classList.add('with-list', withList);
+    var done = function () { area.classList.remove('mat', 'with-list', 'side', 'page'); window.removeEventListener('afterprint', done); };
     window.addEventListener('afterprint', done);
+  }
+
+  function printMaterial() {
+    document.getElementById('print-mat').innerHTML = materialHTML(matRegion);
+    document.getElementById('print-title').textContent = 'Materialliste' + (S.doc.title ? ' – ' + S.doc.title : '');
+    setPrintMode('mat', false);
     window.print();
   }
 
@@ -600,13 +695,46 @@
     window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !document.getElementById('mat-dlg').hidden) closeMaterial(); });
   }
 
+  function openPrint() {
+    document.getElementById('prn-list').checked = !!expOpts.printList;
+    document.getElementById('prn-pos').value = expOpts.printListPos || 'side';
+    syncPrintControls();
+    document.getElementById('print-dlg').hidden = false;
+    document.getElementById('prn-go').focus();
+  }
+  function syncPrintControls() {
+    var on = document.getElementById('prn-list').checked;
+    document.getElementById('prn-pos-wrap').hidden = !on;
+    var n = equipIn(currentRegion()).length;
+    document.getElementById('prn-info').textContent = on
+      ? 'Materialliste für „' + regionName(currentRegion()) + '“: ' + (n === 1 ? '1 Gerät' : n + ' Geräte') + '.'
+      : '';
+  }
+  function closePrint() { document.getElementById('print-dlg').hidden = true; }
+
   function printView() {
+    var withList = document.getElementById('prn-list').checked ? document.getElementById('prn-pos').value : false;
+    expOpts.printList = !!withList;
+    if (withList) expOpts.printListPos = withList;
+    try { localStorage.setItem(EXP_KEY, JSON.stringify(expOpts)); } catch (e) { /* egal */ }
+    closePrint();
     var url = is3D() ? HP.view3d.exportPNG(2, { longSide: Math.min(2600, EXPORT_LONG_3D) }) : E.exportPNG(2, { title: '', longSide: Math.min(2600, EXPORT_LONG) });
-    document.getElementById('print-area').classList.remove('mat');
     $('#print-title').textContent = S.doc.title || 'Hallenaufbau';
+    document.getElementById('print-mat').innerHTML = withList
+      ? (withList === 'page' ? '<h1>Materialliste' + (S.doc.title ? ' – ' + esc(S.doc.title) : '') + '</h1>' : '<h1 class="side-h">Materialliste</h1>') + materialHTML(currentRegion())
+      : '';
+    setPrintMode('plan', withList);
     var img = $('#print-img');
     img.onload = function () { img.onload = null; window.print(); };
     img.src = url;
+  }
+
+  function bindPrint() {
+    document.getElementById('prn-list').addEventListener('change', syncPrintControls);
+    document.getElementById('prn-go').addEventListener('click', printView);
+    document.getElementById('prn-close').addEventListener('click', closePrint);
+    document.getElementById('print-dlg').addEventListener('click', function (e) { if (e.target.id === 'print-dlg') closePrint(); });
+    window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !document.getElementById('print-dlg').hidden) closePrint(); });
   }
 
   // ---------------------------------------------------------------- 3D
@@ -674,7 +802,7 @@
     });
     $('#btn-save').addEventListener('click', saveJSON);
     $('#btn-png').addEventListener('click', exportPNG);
-    $('#btn-print').addEventListener('click', printView);
+    $('#btn-print').addEventListener('click', openPrint);
     $('#btn-mat').addEventListener('click', openMaterial);
     $('#btn-clear').addEventListener('click', clearHall);
     $('#title').addEventListener('input', function (e) { S.setTitle(e.target.value); });
@@ -722,7 +850,7 @@
       var typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
       var mod = e.ctrlKey || e.metaKey, k = e.key;
       // Solange ein Dialog offen ist, wirken die Tastenkürzel nicht auf den Plan
-      if (!document.getElementById('export-dlg').hidden || !document.getElementById('mat-dlg').hidden) return;
+      if (!document.getElementById('export-dlg').hidden || !document.getElementById('mat-dlg').hidden || !document.getElementById('print-dlg').hidden) return;
       if (mod && (k === 's' || k === 'S')) { e.preventDefault(); saveJSON(); return; }
       if (typing) { if (k === 'Escape') e.target.blur(); return; }
       if (mod && (k === 'z' || k === 'Z')) { e.preventDefault(); if (e.shiftKey) S.redo(); else S.undo(); return; }
@@ -760,6 +888,7 @@
       bind3D();
       bindExport();
       bindMaterial();
+      bindPrint();
       $('#title').value = S.doc.title || '';
       if (window.matchMedia && window.matchMedia('(orientation: portrait) and (max-width: 1100px)').matches) $('#app').classList.add('palette-closed');
       $('#btn-palette').setAttribute('aria-pressed', !$('#app').classList.contains('palette-closed'));

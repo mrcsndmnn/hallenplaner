@@ -245,7 +245,7 @@ Kleingeräte in 3D, Beschriftung und Nummer schweben über dem Gerät, „Schül
 - Hallentyp **1-Fach-Halle** 27 × 15 m (Größe eines Hallendrittels) mit eigener Feldvorlage (1 × Volleyball, 2 × Badminton). Der Wechsel des Hallentyps ersetzt nur die Spielfelder; Geräte und eigene Linien bleiben, Rückgängig ist möglich.
 - **Stapeln:** Überlappen sich Geräte im Plan, liegt in 3D das spätere (weiter vorne liegende) auf dem früheren. Auflagen sind Matten, Bänke, Kastenteile, Bock und Sprungbrett; Wand-, Decken- und Standgeräte (Tore, Reck, Netz, Ringe …) stehen immer auf dem Boden. Unterscheidbarkeit: abgerundete Matten mit Naht, dunkle Kanten, gleichfarbige Lagen abwechselnd aufgehellt; in 2D Schatten und Lagen-Nummer, im Eigenschaften-Panel „Liegt auf …“.
 - **Bild-Export mit Formatwahl:** Ausschnitt „Gewählter Hallenbereich“ oder „Wie am Bildschirm“; Format „Automatisch“ (Seitenverhältnis des Ausschnitts) oder A4/A3, 4:3, 3:2, 16:9, 1:1 mit Ausrichtung Auto/Quer/Hoch. Das Bild wird dabei nur erweitert, nie beschnitten (Nachbarbereiche abgedunkelt); Live-Vorschau mit Pixelgröße, Auswahl wird gemerkt.
-- **Halle leeren** und **Materialliste** (anzeigen, mit Abhak-Kästchen drucken, als Text kopieren) – jeweils für den aktuellen Bereich.
+- **Halle leeren** und **Materialliste** (anzeigen, mit Abhak-Kästchen drucken, als Text kopieren) – jeweils für den aktuellen Bereich. Optional mit dem Plan: beim Drucken (neben dem Plan / eigene Seite) und im Bild-Export.
 
 **Später (Ideen):** Texturen (z. B. aus Canva, nahtlos kachelbar) für Boden, Matten und Leder; detaillierte 3D-Modelle (glTF, Lizenz prüfen); Laufwege als Pfeile auch in 3D; Rundgang durch mehrere Aufbauten.
 

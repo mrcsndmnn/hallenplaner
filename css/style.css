@@ -176,6 +176,18 @@ button, input, select { font: inherit; color: inherit; }
 #export-dlg .seg button + button { border-left: 1px solid var(--line); }
 #export-dlg .seg button.on { background: var(--accent); color: #fff; }
 #export-dlg .seg button:disabled { opacity: .45; cursor: default; }
+#print-dlg { position: fixed; inset: 0; z-index: 100; background: rgba(17,24,39,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+#print-dlg[hidden] { display: none; }
+#print-dlg .dlg { background: #fff; border-radius: 14px; padding: 16px 18px; width: min(440px, 100%); max-height: 100%; overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+#print-dlg h2 { margin: 0 0 12px; font-size: 18px; }
+#print-dlg .sel-row { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--muted); margin: 10px 0 4px; }
+#print-dlg .sel-row[hidden] { display: none; }
+#print-dlg select { min-height: 40px; font-size: 15px; border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; background: #fff; color: inherit; }
+#print-dlg .dlg-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+#print-dlg .act.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+#print-dlg .mat-msg { font-size: 13px; color: var(--muted); min-height: 1.2em; margin: 6px 0 0; }
+.chk-row { display: flex !important; flex-direction: row !important; align-items: center; gap: 10px; font-size: 15px !important; color: inherit !important; min-height: 40px; cursor: pointer; }
+.chk-row input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
 #mat-dlg { position: fixed; inset: 0; z-index: 100; background: rgba(17,24,39,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
 #mat-dlg[hidden] { display: none; }
 #mat-dlg .dlg { background: #fff; border-radius: 14px; padding: 16px 18px; width: min(640px, 100%); max-height: 100%; overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
@@ -218,12 +230,26 @@ button, input, select { font: inherit; color: inherit; }
 @media print {
   @page { size: A4 landscape; margin: 10mm; }
   html, body { height: auto; overflow: visible; background: #fff; }
-  #app, #drag-ghost, #export-dlg, #mat-dlg { display: none !important; }
+  #app, #drag-ghost, #export-dlg, #mat-dlg, #print-dlg { display: none !important; }
   #print-area { display: block; }
   #print-area h1 { font-size: 18pt; margin: 0 0 6mm; }
   #print-area img { width: 100%; max-height: 170mm; object-fit: contain; }
   #print-area.mat #print-img { display: none; }
-  #print-area:not(.mat) #print-mat { display: none; }
+  #print-area:not(.mat):not(.with-list) #print-mat { display: none; }
+  #print-area.side .print-body { display: flex; gap: 6mm; align-items: flex-start; }
+  #print-area.side #print-img { width: 68%; min-width: 0; flex: 0 0 68%; }
+  #print-area.side #print-mat { flex: 1 1 auto; min-width: 0; font-size: 8.5pt; }
+  #print-area.side #print-mat h1.side-h { font-size: 12pt; margin: 0 0 2mm; }
+  #print-area.side #print-mat h2 { font-size: 9.5pt; margin: 3mm 0 1mm; }
+  #print-area.side #print-mat td, #print-area.side #print-mat th { padding: 1mm 1mm; }
+  #print-area.side #print-mat th:nth-child(3) { width: auto; }
+  #print-area.side #print-mat th:nth-child(4), #print-area.side #print-mat td:nth-child(4) { display: none; }
+  #print-area.side #print-mat .chk { width: 5mm; }
+  #print-area.side #print-mat .n { width: 14mm; }
+  #print-mat .dd { display: none; }
+  #print-area.side #print-mat .dd { display: inline; color: #555; font-size: 7.5pt; }
+  #print-area.page #print-mat { break-before: page; page-break-before: always; }
+  #print-area.page #print-mat h1 { font-size: 18pt; margin: 0 0 4mm; }
   #print-mat { font-size: 11pt; }
   #print-mat h2 { font-size: 12pt; margin: 5mm 0 2mm; }
   #print-mat table { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -233,4 +259,5 @@ button, input, select { font: inherit; color: inherit; }
   #print-mat .chk span { display: inline-block; width: 4mm; height: 4mm; border: .3mm solid #333; }
   #print-mat .n { width: 20mm; text-align: right; font-weight: 700; }
   #print-mat .meta { color: #444; margin: 0 0 3mm; }
+  #print-mat .meta.sum { margin-top: 3mm; }
 }

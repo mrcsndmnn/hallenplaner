@@ -10,8 +10,8 @@
 <meta name="bingbot" content="noindex, nofollow, noarchive, nosnippet">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
-<meta name="hallenplaner-version" content="2026.12.13-1">
-<link rel="stylesheet" href="css/style.css?v=2026.12.13-1">
+<meta name="hallenplaner-version" content="2026.12.13-2">
+<link rel="stylesheet" href="css/style.css?v=2026.12.13-2">
 </head>
 <body>
 <div id="app">
@@ -25,7 +25,7 @@
       <button class="tb" id="btn-open" title="Aufbau öffnen (.json)"><span class="ic">📂</span><span class="lb">Öffnen</span></button>
       <button class="tb" id="btn-save" title="Aufbau speichern (.json) – Strg+S"><span class="ic">💾</span><span class="lb">Speichern</span></button>
       <button class="tb" id="btn-png" title="Als Bild exportieren (PNG)"><span class="ic">🖼</span><span class="lb">Bild</span></button>
-      <button class="tb" id="btn-print" title="Drucken (A4 quer)"><span class="ic">🖨</span><span class="lb">Drucken</span></button>
+      <button class="tb" id="btn-print" title="Plan drucken (A4 quer), optional mit Materialliste"><span class="ic">🖨</span><span class="lb">Drucken</span></button>
       <button class="tb" id="btn-mat" title="Materialliste der Geräte anzeigen, drucken oder kopieren"><span class="ic">📋</span><span class="lb">Material</span></button>
       <input type="file" id="file-input" accept=".json,application/json" hidden>
     </div>
@@ -80,7 +80,7 @@
         <button class="act wide" id="btn-center" style="width:100%;margin-top:8px">◯ Mittelkreis einfügen</button>
       </section>
       <section class="pal-sec" id="equip-palette"></section>
-      <p class="pal-hint">Version 2026.12.13-1<br>Gerät antippen = in die Mitte einfügen.<br>Gerät auf die Halle ziehen = dort einfügen.</p>
+      <p class="pal-hint">Version 2026.12.13-2<br>Gerät antippen = in die Mitte einfügen.<br>Gerät auf die Halle ziehen = dort einfügen.</p>
     </aside>
 
     <div id="stage-wrap">
@@ -108,11 +108,31 @@
 
 <div id="print-area" aria-hidden="true">
   <h1 id="print-title"></h1>
-  <img id="print-img" alt="">
-  <div id="print-mat"></div>
+  <div class="print-body">
+    <img id="print-img" alt="">
+    <div id="print-mat"></div>
+  </div>
 </div>
 
 <div id="drag-ghost" hidden><img alt=""></div>
+
+<div id="print-dlg" hidden role="dialog" aria-modal="true" aria-labelledby="print-dlg-title">
+  <div class="dlg">
+    <h2 id="print-dlg-title">Plan drucken</h2>
+    <label class="chk-row"><input type="checkbox" id="prn-list"> Materialliste mitdrucken</label>
+    <label id="prn-pos-wrap" class="sel-row">Anordnung
+      <select id="prn-pos">
+        <option value="side">Neben dem Plan (eine Seite)</option>
+        <option value="page">Auf eigener Seite</option>
+      </select>
+    </label>
+    <p class="mat-msg" id="prn-info"></p>
+    <div class="dlg-actions">
+      <button class="act primary" id="prn-go">🖨 Drucken</button>
+      <button class="act" id="prn-close">Abbrechen</button>
+    </div>
+  </div>
+</div>
 
 <div id="mat-dlg" hidden role="dialog" aria-modal="true" aria-labelledby="mat-title">
   <div class="dlg">
@@ -155,6 +175,7 @@
         <button type="button" data-o="land"><i class="o-land"></i>Quer</button>
         <button type="button" data-o="port"><i class="o-port"></i>Hoch</button>
       </div>
+      <label class="chk-row"><input type="checkbox" id="exp-list"> Materialliste ins Bild</label>
     </div>
     <img id="export-img" alt="Vorschau des Bildes">
     <p class="dlg-name" id="export-name"></p>
@@ -167,15 +188,15 @@
   </div>
 </div>
 
-<script src="lib/konva.min.js?v=2026.12.13-1"></script>
-<script src="lib/three.min.js?v=2026.12.13-1"></script>
-<script src="js/config.js?v=2026.12.13-1"></script>
-<script src="js/fields.js?v=2026.12.13-1"></script>
-<script src="js/equipment.js?v=2026.12.13-1"></script>
-<script src="js/state.js?v=2026.12.13-1"></script>
-<script src="js/editor.js?v=2026.12.13-1"></script>
-<script src="js/view3d.js?v=2026.12.13-1"></script>
-<script src="js/ui.js?v=2026.12.13-1"></script>
-<script src="js/app.js?v=2026.12.13-1"></script>
+<script src="lib/konva.min.js?v=2026.12.13-2"></script>
+<script src="lib/three.min.js?v=2026.12.13-2"></script>
+<script src="js/config.js?v=2026.12.13-2"></script>
+<script src="js/fields.js?v=2026.12.13-2"></script>
+<script src="js/equipment.js?v=2026.12.13-2"></script>
+<script src="js/state.js?v=2026.12.13-2"></script>
+<script src="js/editor.js?v=2026.12.13-2"></script>
+<script src="js/view3d.js?v=2026.12.13-2"></script>
+<script src="js/ui.js?v=2026.12.13-2"></script>
+<script src="js/app.js?v=2026.12.13-2"></script>
 </body>
 </html>
