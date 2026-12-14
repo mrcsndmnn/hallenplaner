@@ -9,9 +9,14 @@
 <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
 <meta name="bingbot" content="noindex, nofollow, noarchive, nosnippet">
 <meta name="referrer" content="no-referrer">
+<!-- Vom Home-Bildschirm gestartet: ohne Browserleisten (iPad/iPhone/Android) -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Hallenplaner">
 <meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
-<meta name="hallenplaner-version" content="2026.12.13-2">
-<link rel="stylesheet" href="css/style.css?v=2026.12.13-2">
+<meta name="hallenplaner-version" content="2026.12.14-1">
+<link rel="stylesheet" href="css/style.css?v=2026.12.14-1">
 </head>
 <body>
 <div id="app">
@@ -19,6 +24,7 @@
     <div class="tb-group">
       <button class="tb" id="btn-palette" title="Gerätepalette ein-/ausklappen" aria-label="Gerätepalette ein-/ausklappen"><span class="ic">☰</span><span class="lb">Palette</span></button>
       <button class="tb toggle" id="btn-3d" title="Zwischen 2D-Plan und 3D-Ansicht wechseln" aria-pressed="false"><span class="ic">🧊</span><span class="lb">3D</span></button>
+      <button class="tb toggle" id="btn-fs" title="Vollbild ein/aus (Taste F)" aria-pressed="false"><span class="ic">⛶</span><span class="lb">Vollbild</span></button>
     </div>
     <div class="tb-group">
       <button class="tb" id="btn-new" title="Neuer Aufbau"><span class="ic">✚</span><span class="lb">Neu</span></button>
@@ -80,7 +86,7 @@
         <button class="act wide" id="btn-center" style="width:100%;margin-top:8px">◯ Mittelkreis einfügen</button>
       </section>
       <section class="pal-sec" id="equip-palette"></section>
-      <p class="pal-hint">Version 2026.12.13-2<br>Gerät antippen = in die Mitte einfügen.<br>Gerät auf die Halle ziehen = dort einfügen.</p>
+      <p class="pal-hint">Version 2026.12.14-1<br>Gerät antippen = in die Mitte einfügen.<br>Gerät auf die Halle ziehen = dort einfügen.</p>
     </aside>
 
     <div id="stage-wrap">
@@ -188,15 +194,15 @@
   </div>
 </div>
 
-<script src="lib/konva.min.js?v=2026.12.13-2"></script>
-<script src="lib/three.min.js?v=2026.12.13-2"></script>
-<script src="js/config.js?v=2026.12.13-2"></script>
-<script src="js/fields.js?v=2026.12.13-2"></script>
-<script src="js/equipment.js?v=2026.12.13-2"></script>
-<script src="js/state.js?v=2026.12.13-2"></script>
-<script src="js/editor.js?v=2026.12.13-2"></script>
-<script src="js/view3d.js?v=2026.12.13-2"></script>
-<script src="js/ui.js?v=2026.12.13-2"></script>
-<script src="js/app.js?v=2026.12.13-2"></script>
+<script src="lib/konva.min.js?v=2026.12.14-1"></script>
+<script src="lib/three.min.js?v=2026.12.14-1"></script>
+<script src="js/config.js?v=2026.12.14-1"></script>
+<script src="js/fields.js?v=2026.12.14-1"></script>
+<script src="js/equipment.js?v=2026.12.14-1"></script>
+<script src="js/state.js?v=2026.12.14-1"></script>
+<script src="js/editor.js?v=2026.12.14-1"></script>
+<script src="js/view3d.js?v=2026.12.14-1"></script>
+<script src="js/ui.js?v=2026.12.14-1"></script>
+<script src="js/app.js?v=2026.12.14-1"></script>
 </body>
 </html>

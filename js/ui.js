@@ -737,6 +737,49 @@
     window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !document.getElementById('print-dlg').hidden) closePrint(); });
   }
 
+  // ---------------------------------------------------------------- Vollbild
+  function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+  function fsSupported() {
+    var d = document.documentElement;
+    return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !!(d.requestFullscreen || d.webkitRequestFullscreen);
+  }
+  function isStandalone() {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  }
+  function toggleFullscreen() {
+    if (fsElement()) {
+      var ex = document.exitFullscreen || document.webkitExitFullscreen;
+      if (ex) { var r = ex.call(document); if (r && r.catch) r.catch(function () {}); }
+      return;
+    }
+    if (!fsSupported()) {
+      window.alert('Dieser Browser erlaubt kein Vollbild für Webseiten (z. B. Safari auf dem iPhone).\n\n' +
+        'Tipp: In Safari auf „Teilen“ → „Zum Home-Bildschirm“ tippen. Vom Home-Bildschirm gestartet, läuft der Hallenplaner ohne Browserleisten.');
+      return;
+    }
+    var d = document.documentElement, req = d.requestFullscreen || d.webkitRequestFullscreen;
+    try {
+      var res = req.call(d, { navigationUI: 'hide' });
+      if (res && res.catch) res.catch(function () { window.alert('Vollbild wurde vom Browser abgelehnt.'); });
+    } catch (e) { window.alert('Vollbild wurde vom Browser abgelehnt.'); }
+  }
+  function syncFullscreen() {
+    var on = !!fsElement(), b = $('#btn-fs');
+    b.setAttribute('aria-pressed', on);
+    b.querySelector('.lb').textContent = on ? 'Beenden' : 'Vollbild';
+    b.title = on ? 'Vollbild beenden (Taste F oder Esc)' : 'Vollbild ein/aus (Taste F)';
+    document.getElementById('app').classList.toggle('is-fullscreen', on);
+  }
+  function bindFullscreen() {
+    var b = $('#btn-fs');
+    // Bereits ohne Browserleisten gestartet (Home-Bildschirm): Knopf überflüssig
+    if (isStandalone() && !fsSupported()) { b.hidden = true; return; }
+    b.addEventListener('click', toggleFullscreen);
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    document.addEventListener('webkitfullscreenchange', syncFullscreen);
+    syncFullscreen();
+  }
+
   // ---------------------------------------------------------------- 3D
   function camHint() {
     var V = HP.view3d, t = '';
@@ -858,6 +901,7 @@
       if (mod && (k === 'd' || k === 'D')) { e.preventDefault(); E.duplicateSelected(); return; }
       if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); E.removeSelected(); return; }
       if (k === 'Escape') { E.cancelDraft(); E.setTool('select'); E.select(null); return; }
+      if (!mod && !e.altKey && (k === 'f' || k === 'F') && !$('#btn-fs').hidden) { e.preventDefault(); toggleFullscreen(); return; }
       if (k === ' ') { e.preventDefault(); if (!e.repeat) E.setSpace(true); return; }
       if (k === 'Alt') { e.preventDefault(); E.setNoRotationSnap(true); return; }
       if (k.indexOf('Arrow') === 0 && E.selected()) {
@@ -889,6 +933,7 @@
       bindExport();
       bindMaterial();
       bindPrint();
+      bindFullscreen();
       $('#title').value = S.doc.title || '';
       if (window.matchMedia && window.matchMedia('(orientation: portrait) and (max-width: 1100px)').matches) $('#app').classList.add('palette-closed');
       $('#btn-palette').setAttribute('aria-pressed', !$('#app').classList.contains('palette-closed'));
