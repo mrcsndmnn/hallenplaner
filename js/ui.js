@@ -504,6 +504,44 @@
     });
   }
 
+  // ---------------------------------------------------------------- Hallenauswahl und eigene Maße
+  function buildRegionSelect() {
+    var sel = $('#region'), grp = document.getElementById('region-custom'), h = S.hallInfo(), st = S.doc.settings;
+    var fm = function (v) { return String(v).replace('.', ','); }, o = '';
+    if (h.type === 'eigen') {
+      o += '<option value="e:all">Eigene Halle ' + fm(h.length) + ' × ' + fm(h.width) + ' m' + (h.parts > 1 ? ' – ganz' : '') + '</option>';
+      for (var i = 1; i <= h.dividers.length + (h.dividers.length ? 1 : 0); i++) o += '<option value="e:' + i + '">Hallenteil ' + i + '</option>';
+      o += '<option value="eigen">Maße ändern …</option>';
+    } else {
+      o += '<option value="eigen">Eigene Maße eingeben …</option>';
+    }
+    if (grp.getAttribute('data-k') !== o) { grp.innerHTML = o; grp.setAttribute('data-k', o); }
+    sel.value = h.type === 'einfach' ? 'einfach' : h.type === 'eigen' ? 'e:' + (st.region || 'all') : (st.region || 'all');
+    if (sel.selectedIndex < 0) sel.value = h.type === 'eigen' ? 'e:all' : 'all';
+  }
+  function openHall() {
+    var h = S.hallInfo();
+    $('#hall-l').value = h.type === 'eigen' ? h.length : h.length;
+    $('#hall-w').value = h.width;
+    $('#hall-parts').value = String(h.type === 'eigen' ? h.parts : Math.min(C.customLimits.maxParts, h.dividers.length + 1));
+    $('#hall-info').textContent = 'Spielfelder werden passend neu vorgeschlagen. Geräte und eigene Linien bleiben erhalten (Rückgängig möglich).';
+    $('#hall-dlg').hidden = false;
+    $('#hall-l').focus();
+  }
+  function closeHall() { $('#hall-dlg').hidden = true; }
+  function applyHallForm() {
+    var lim = C.customLimits, L = num($('#hall-l').value), W = num($('#hall-w').value), P = parseInt($('#hall-parts').value, 10) || 1;
+    if (L === null || W === null || L < lim.minL || L > lim.maxL || W < lim.minW || W > lim.maxW) {
+      $('#hall-info').textContent = 'Bitte Länge zwischen ' + lim.minL + ' und ' + lim.maxL + ' m und Breite zwischen ' + lim.minW + ' und ' + lim.maxW + ' m angeben.';
+      return;
+    }
+    if (W > L) { var t = W; W = L; L = t; }
+    closeHall();
+    E.select(null);
+    S.setHallType('eigen', { length: L, width: W, parts: P });
+    E.fit();
+  }
+
   // ---------------------------------------------------------------- Werkzeugleiste
   function refreshToolbar() {
     var st = S.doc.settings, sel = E.selection(), free = sel.filter(function (x) { return !x.locked; });
@@ -519,10 +557,13 @@
     $('#tg-rot').setAttribute('aria-pressed', !!st.rotationSnap);
     $('#tg-lock').setAttribute('aria-pressed', !!st.lockLines);
     Array.prototype.forEach.call(document.querySelectorAll('.tool'), function (b) { b.classList.toggle('active', b.dataset.tool === E.tool()); });
-    $('#region').value = S.hallType() === 'einfach' ? 'einfach' : (st.region || 'all');
-    var ht = C.hallTypes[S.hallType()] || C.hallTypes.dreifach, fm = function (v) { return String(v).replace('.', ','); };
+    buildRegionSelect();
+    var ht = S.hallInfo(), fm = function (v) { return String(Math.round(v * 100) / 100).replace('.', ','); };
     var badge = ht.name + ' · ' + fm(ht.length) + ' × ' + fm(ht.width) + ' m';
-    if (S.hallType() === 'dreifach' && st.region && st.region !== 'all') badge += ' · Ansicht: Hallendrittel ' + st.region + ' (15 × 27 m)';
+    if (ht.dividers.length && st.region && st.region !== 'all') {
+      var cuts = [0].concat(ht.dividers, [ht.length]), ri = parseInt(st.region, 10) - 1;
+      if (ri >= 0 && ri < cuts.length - 1) badge += ' · Ansicht: ' + regionName(st.region) + ' (' + fm(cuts[ri + 1] - cuts[ri]) + ' × ' + fm(ht.width) + ' m)';
+    }
     $('#hall-badge').textContent = badge;
     var hint = $('#tool-hint'), t = E.tool();
     if (t === 'select') {
@@ -765,15 +806,15 @@
   // ---------------------------------------------------------------- Bereich, Halle leeren, Materialliste
   // Liegt der Mittelpunkt des Geräts im Bereich? region: 'all' oder '1'..'3' (Hallendrittel)
   function inRegion(it, region) {
-    if (!region || region === 'all' || S.hallType() !== 'dreifach') return true;
+    if (!region || region === 'all' || !C.dividers.length) return true;
     var b = [0].concat(C.dividers, [C.hall.length]), i = parseInt(region, 10) - 1;
     if (!(i >= 0 && i < b.length - 1)) return true;
     var last = i === b.length - 2;
     return it.x >= b[i] && (last ? it.x <= b[i + 1] : it.x < b[i + 1]);
   }
   function regionName(region) {
-    if (!region || region === 'all' || S.hallType() !== 'dreifach') return 'ganze Halle';
-    return 'Hallendrittel ' + region;
+    if (!region || region === 'all' || !C.dividers.length) return 'ganze Halle';
+    return (S.hallType() === 'dreifach' ? 'Hallendrittel ' : 'Hallenteil ') + region;
   }
   function currentRegion() { return S.doc.settings.region || 'all'; }
   function equipIn(region, items) {
@@ -860,7 +901,7 @@
   function materialText(region, scope) {
     var rows = rowsFor(region, scope), total = 0, out = [], sn = scopeName(scope);
     out.push('Materialliste' + (S.doc.title ? ' – ' + S.doc.title : ''));
-    out.push(HP.config.hallTypes[S.hallType()].name + ', ' + regionName(region) + (sn ? ', ' + sn : ''));
+    out.push(S.hallInfo().name + ', ' + regionName(region) + (sn ? ', ' + sn : ''));
     materialGroups(rows).forEach(function (g) {
       out.push('', g.name + ':');
       g.rows.forEach(function (r) { total += r.count; out.push('  ' + r.count + ' × ' + r.name + (r.detail ? ' (' + r.detail + ')' : '')); });
@@ -890,7 +931,7 @@
 
   function openMaterial() {
     var region = currentRegion(), sel = document.getElementById('mat-scope');
-    var multi = S.hallType() === 'dreifach' && region !== 'all';
+    var multi = C.dividers.length > 0 && region !== 'all';
     sel.innerHTML = multi
       ? '<option value="' + region + '">Aktuelle Ansicht: ' + esc(regionName(region)) + '</option><option value="all">Ganze Halle</option>'
       : '<option value="all">Ganze Halle</option>';
@@ -910,7 +951,7 @@
 
   function materialHTML(region, scope) {
     var rows = rowsFor(region, scope), total = 0, sn = scopeName(scope);
-    var h = '<p class="meta">' + esc(HP.config.hallTypes[S.hallType()].name + ' · ' + regionName(region) + (sn ? ' · ' + sn : '')) + '</p>';
+    var h = '<p class="meta">' + esc(S.hallInfo().name + ' · ' + regionName(region) + (sn ? ' · ' + sn : '')) + '</p>';
     materialGroups(rows).forEach(function (g) {
       h += '<h2>' + esc(g.name) + '</h2><table><tr><th class="chk"></th><th class="n">Anzahl</th><th>Gerät</th><th>Hinweis</th></tr>';
       g.rows.forEach(function (r) {
@@ -1259,14 +1300,24 @@
     $('#btn-fit').addEventListener('click', function () { E.fit(); });
     $('#region').addEventListener('change', function (e) {
       var v = e.target.value;
+      if (v === 'eigen') { buildRegionSelect(); openHall(); return; }
       E.select(null);
       if (v === 'einfach') {
         S.setHallType('einfach');
+      } else if (v.indexOf('e:') === 0) {
+        S.setting('region', v.slice(2));
       } else {
         if (S.hallType() !== 'dreifach') S.setHallType('dreifach');
         S.setting('region', v);
       }
       E.fit();
+    });
+    $('#hall-go').addEventListener('click', applyHallForm);
+    $('#hall-close').addEventListener('click', closeHall);
+    $('#hall-dlg').addEventListener('click', function (e) { if (e.target.id === 'hall-dlg') closeHall(); });
+    $('#hall-dlg').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); applyHallForm(); }
+      if (e.key === 'Escape') closeHall();
     });
     $('#btn-center').addEventListener('click', function () { E.insertCenterCircle(); });
     $('#sport-toggles').addEventListener('click', function (e) {
@@ -1285,7 +1336,7 @@
       var typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
       var mod = e.ctrlKey || e.metaKey, k = e.key;
       // Solange ein Dialog offen ist, wirken die Tastenkürzel nicht auf den Plan
-      if (!document.getElementById('export-dlg').hidden || !document.getElementById('mat-dlg').hidden || !document.getElementById('print-dlg').hidden) return;
+      if (!document.getElementById('export-dlg').hidden || !document.getElementById('mat-dlg').hidden || !document.getElementById('print-dlg').hidden || !document.getElementById('hall-dlg').hidden) return;
       if (k === 'Escape' && !$('#setup-menu').hidden) { closeSetupMenu(); return; }
       if (mod && (k === 's' || k === 'S')) { e.preventDefault(); saveJSON(); return; }
       if (typing) { if (k === 'Escape') e.target.blur(); return; }

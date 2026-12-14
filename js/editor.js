@@ -98,7 +98,7 @@
   function buildHall() {
     hallLayer.destroyChildren();
     overlayLayer.destroyChildren();
-    hallKey = hallL() + 'x' + hallW();
+    hallKey = hallL() + 'x' + hallW() + '|' + C.dividers.join(',');
     var L = hallL(), W = hallW(), wall = C.hall.wall;
     hallLayer.add(new Konva.Rect({ x: -wall, y: -wall, width: L + 2 * wall, height: W + 2 * wall, fill: C.hall.wallColor, cornerRadius: wall / 2 }));
     hallLayer.add(new Konva.Rect({ x: 0, y: 0, width: L, height: W, fill: C.hall.floor }));
@@ -213,11 +213,12 @@
   function fit(region) {
     if (region === undefined) region = settings().region;
     var b = regionBounds(region);
-    var pad = 16, w = stage.width(), h = stage.height();
-    var s = Math.min((w - 2 * pad) / b.width, (h - 2 * pad) / b.height);
+    // oben Platz für die Leiste der Aufbauten lassen
+    var pad = 16, top = 54, w = stage.width(), h = stage.height();
+    var s = Math.min((w - 2 * pad) / b.width, (h - top - pad) / b.height);
     scale = Math.max(C.minPxPerMeter, Math.min(C.maxPxPerMeter, s));
     stage.scale({ x: scale, y: scale });
-    stage.position({ x: w / 2 - (b.x + b.width / 2) * scale, y: h / 2 - (b.y + b.height / 2) * scale });
+    stage.position({ x: w / 2 - (b.x + b.width / 2) * scale, y: top + (h - top - pad) / 2 - (b.y + b.height / 2) * scale });
     afterView();
   }
 
@@ -373,7 +374,7 @@
   }
 
   function render() {
-    if (hallKey !== hallL() + 'x' + hallW()) { buildHall(); fit(); }
+    if (hallKey !== hallL() + 'x' + hallW() + '|' + C.dividers.join(',')) { buildHall(); fit(); }
     stackInfo = HP.equipment.stack(S.doc.items);
     linesGroup.destroyChildren();
     equipGroup.destroyChildren();

@@ -25,19 +25,23 @@ Der vollständige Bauplan steht in [BAUPLAN.md](BAUPLAN.md).
 | `js/app.js` | Start und Verdrahtung |
 | `favicon.svg`, `favicon.ico`, `icons/` | App-Icon (Hallen-Draufsicht mit Langbank, Hütchen und Ball): SVG ist die Vorlage, PNG/ICO daraus gerendert; `apple-touch-icon.png` ohne Rundung (iOS rundet selbst) |
 | `manifest.webmanifest` | Name, Farben und Icons für „Zum Home-Bildschirm“ |
+| `sw.js` | Service Worker (Offline): Startseite Netz zuerst, `?v=`-Dateien aus dem Zwischenspeicher; liest die zu speichernden Dateien selbst aus `index.html` und räumt alte Versionen weg – bei neuen Dateien nichts eintragen, nur `?v=` anhängen |
 
 ## Datenmodell (`HP.state.doc`)
 
-`{ app, version, title, hall, settings, items[] }` – jedes Element in `items` hat `id` und `type`:
+`{ app, version: 2, title, hall, settings, setups: [{ id, name, items[] }], active }` – mehrere Aufbauten je Datei. `doc.items` ist ein (nicht gespeicherter) Zugriff auf `setups[active].items`; der übrige Code arbeitet nur mit `doc.items`. Alte Dateien mit `items` werden beim Laden in einen Aufbau „Aufbau 1“ umgewandelt. Jedes Element hat `id` und `type`:
 
 - `field`: `sport, x, y, rotation, color, width` (Linien werden aus `fields.js` erzeugt)
-- `line`: `x1, y1, x2, y2, color, width, dash` · `rect`: `x, y, w, h, rotation, …` · `circle`: `x, y, r, …` · `arc`: `x, y, r, start, end, rotation, …`
+- `line`: `x1, y1, x2, y2, color, width, dash`, optional `arrow: 'end'|'both'` (Pfeil) · `rect`: `x, y, w, h, rotation, …` · `circle`: `x, y, r, …` (beide optional `fill: true` = Zone) · `arc`: `x, y, r, start, end, rotation, …`
 - `equip`: `kind, x, y, w, h, rotation, color, label, number, parts`, optional `height` (3D)
-- `doc.hall.type`: `dreifach` (45 × 27) oder `einfach` (27 × 15); Maße/Trennvorhänge kommen aus `HP.config.hallTypes` und werden per `applyHall()` in `HP.config.hall`/`dividers` übernommen. Undo-Schritte enthalten Elemente **und** Hallentyp.
+- `doc.hall.type`: `dreifach` (45 × 27), `einfach` (27 × 15) oder `eigen` (`length`, `width`, `parts` = 1–4 gleich große Hallenteile); `HP.state.hallInfo()` liefert Name, Maße und Trennvorhänge, `applyHall()` überträgt sie nach `HP.config.hall`/`dividers`. Undo-Schritte enthalten alle Aufbauten, den aktiven Aufbau **und** die Halle.
+- Browser-Speicher (nicht in der Datei): `hallenplaner.autosave.v1` (Plan), `hallenplaner.dirty` (nicht als Datei gespeichert), `hallenplaner.equipStd` (eigene Standardmaße), `hallenplaner.templates` (eigene Stationen), `hallenplaner.icons`, `hallenplaner.export`.
 - Stapeln: `HP.equipment.stack(items)` liefert je Gerät `base` (Unterkante), `level`, `under`; genutzt von 2D (Schatten, Lagen-Nummer) und 3D (Höhe).
 - optional: `sport` (bei aufgelösten Feldlinien), `locked`
 
 Jede Änderung an Elementen läuft über `HP.state.change(fn)` (erzeugt einen Undo-Schritt); danach zeichnet der Editor neu.
+
+Auswahl im Editor: `selectedId` (ein Element, mit Transformer) oder `multi` (ab zwei Elementen, ohne Transformer, eigene Markierungen; gemeinsames Ziehen über `groupDrag`). `HP.editor.selection()` liefert immer die Liste der gewählten Elemente.
 
 ## Stand
 

@@ -247,9 +247,14 @@ Kleingeräte in 3D, Beschriftung und Nummer schweben über dem Gerät, „Schül
 - **Bild-Export mit Formatwahl:** Ausschnitt „Gewählter Hallenbereich“ oder „Wie am Bildschirm“; Format „Automatisch“ (Seitenverhältnis des Ausschnitts) oder A4/A3, 4:3, 3:2, 16:9, 1:1 mit Ausrichtung Auto/Quer/Hoch. Das Bild wird dabei nur erweitert, nie beschnitten (Nachbarbereiche abgedunkelt); Live-Vorschau mit Pixelgröße, Auswahl wird gemerkt.
 - **Halle leeren** und **Materialliste** (anzeigen, mit Abhak-Kästchen drucken, als Text kopieren) – jeweils für den aktuellen Bereich. Optional mit dem Plan: beim Drucken (neben dem Plan / eigene Seite) und im Bild-Export.
 
-**Später (Ideen):** Texturen (z. B. aus Canva, nahtlos kachelbar) für Boden, Matten und Leder; detaillierte 3D-Modelle (glTF, Lizenz prüfen); Laufwege als Pfeile auch in 3D; Rundgang durch mehrere Aufbauten.
+**Erweiterungen (Dezember 2026, zweite Runde)** ✅
+- **Maße als Standard** je Gerät (Browser-Speicher `hallenplaner.equipStd`), Werksmaß wiederherstellbar
+- **Pfeile** (Laufwege) und **Zonen** (gefüllte Rechtecke/Kreise), auch in 3D
+- **Mehrfachauswahl** mit Ausrichten/Verteilen, **eigene Stationen** als Vorlage (`hallenplaner.templates`), **Hilfslinien und Abstandsanzeige** beim Ziehen
+- **Mehrere Aufbauten** je Datei, Materialliste über alle Aufbauten (Höchstbedarf), **Stationskarten**, Hinweis auf ungespeicherte Änderungen
+- **Eigene Hallenmaße** per Formular (Länge, Breite, 1–4 Hallenteile), **Offline-Betrieb** per Service Worker
 
-**Später (Ideen, 2D):** eigene Hallenmaße per Formular, eigene Gerätegrafiken (SVG/PNG) hochladen, Stationskarten drucken, mehrere Aufbauten als Ablauf einer Stunde, Laufwege als Pfeile.
+**Später (Ideen):** Texturen (z. B. aus Canva, nahtlos kachelbar) für Boden, Matten und Leder; detaillierte 3D-Modelle (glTF, Lizenz prüfen); Rundgang durch mehrere Aufbauten; eigene Gerätegrafiken (SVG/PNG) hochladen; eigene Stationen in der Datei mitspeichern bzw. austauschen.
 
 ---
 

@@ -29,6 +29,13 @@
     U.scaleBar();
   }
 
+  // Offline-Betrieb (nur über http/https, nicht beim Öffnen als Datei)
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* ohne Offline-Betrieb weiter */ });
+    });
+  }
+
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })();

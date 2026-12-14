@@ -16,8 +16,11 @@ HP.config = {
   // Hallentypen: Länge (x) × Breite (y) und Trennvorhänge
   hallTypes: {
     dreifach: { name: 'Dreifachhalle', length: 45, width: 27, dividers: [15, 30] },
-    einfach: { name: '1-Fach-Halle', length: 27, width: 15, dividers: [] }
+    einfach: { name: '1-Fach-Halle', length: 27, width: 15, dividers: [] },
+    // Eigene Maße: Länge, Breite und Zahl der Hallenteile stehen im Dokument (doc.hall)
+    eigen: { name: 'Eigene Halle', length: 30, width: 20, dividers: [], custom: true }
   },
+  customLimits: { minL: 6, maxL: 80, minW: 6, maxW: 60, maxParts: 4 },
 
   // Trennvorhänge (x-Positionen in m) – werden aus dem Hallentyp gesetzt
   dividers: [15, 30],
