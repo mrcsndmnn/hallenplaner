@@ -15,7 +15,9 @@
       if (HP.view3d) HP.view3d.invalidate();
       if (kind === 'items') { E.render(); U.refresh(); }
       else if (kind === 'settings') { E.render(); E.applySettings(); U.sportToggles(); U.refresh(); }
-      else if (kind === 'load') { E.render(); E.applySettings(); E.fit(); U.loaded(); U.refresh(); }
+      else if (kind === 'load') { E.select(null); E.render(); E.applySettings(); E.fit(); U.loaded(); U.refresh(); }
+      else if (kind === 'setup') { E.select(null); E.render(); U.setups(); U.refresh(); }
+      if (kind !== 'setup') U.dirtyMark();
     });
     E.on(function (kind) {
       if (kind === 'view') U.scaleBar();

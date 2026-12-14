@@ -434,6 +434,76 @@
     });
   }
 
+  // ---------------------------------------------------------------- Aufbauten
+  function buildSetups() {
+    var bar = $('#setup-bar'), h = '';
+    S.doc.setups.forEach(function (st, i) {
+      var on = i === S.doc.active;
+      h += '<button role="tab" data-si="' + i + '" aria-selected="' + on + '" title="' + (on ? 'Aufbau bearbeiten: umbenennen, duplizieren, löschen' : 'Zu „' + esc(st.name) + '“ wechseln') + '">' + esc(st.name) + (on ? ' ▾' : '') + '</button>';
+    });
+    h += '<button class="sb-add" data-si="add" title="Neuer Aufbau (z. B. Aufwärmen, Hauptteil, Abbau) – übernimmt die Spielfelder">＋</button>';
+    bar.innerHTML = h;
+    var act = bar.querySelector('[aria-selected="true"]');
+    if (act && act.scrollIntoView) { try { act.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* */ } }
+    closeSetupMenu();
+  }
+  function closeSetupMenu() { $('#setup-menu').hidden = true; }
+  function openSetupMenu(btn) {
+    var m = $('#setup-menu'), wrap = $('#stage-wrap').getBoundingClientRect(), r = btn.getBoundingClientRect();
+    var n = S.doc.setups.length, i = S.doc.active;
+    m.querySelector('[data-sm="left"]').disabled = i === 0;
+    m.querySelector('[data-sm="right"]').disabled = i === n - 1;
+    m.querySelector('[data-sm="delete"]').disabled = n < 2;
+    m.style.left = Math.max(4, Math.min(r.left - wrap.left, wrap.width - 200)) + 'px';
+    m.style.top = (r.bottom - wrap.top + 6) + 'px';
+    m.hidden = false;
+  }
+  function bindSetups() {
+    $('#setup-bar').addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      var v = b.dataset.si;
+      if (v === 'add') { S.addSetup(false); return; }
+      var i = parseInt(v, 10);
+      if (i === S.doc.active) { if ($('#setup-menu').hidden) openSetupMenu(b); else closeSetupMenu(); }
+      else S.setActive(i);
+    });
+    $('#setup-menu').addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b || b.disabled) return;
+      var a = b.dataset.sm;
+      closeSetupMenu();
+      if (a === 'rename') {
+        var nm = window.prompt('Name des Aufbaus (z. B. Aufwärmen, Hauptteil, Abbau):', S.setupName());
+        if (nm !== null) S.renameSetup(nm);
+      } else if (a === 'copy') S.addSetup(true);
+      else if (a === 'left') S.moveSetup(-1);
+      else if (a === 'right') S.moveSetup(1);
+      else if (a === 'delete') {
+        if (window.confirm('Aufbau „' + S.setupName() + '“ löschen? (Rückgängig möglich)')) S.removeSetup();
+      }
+    });
+    document.addEventListener('pointerdown', function (e) {
+      if ($('#setup-menu').hidden) return;
+      if (!e.target.closest('#setup-menu') && !e.target.closest('#setup-bar')) closeSetupMenu();
+    });
+  }
+
+  // Markierung „nicht als Datei gespeichert“ und Warnung beim Schließen
+  function dirtyMark() {
+    var d = S.dirty && S.hasContent(), b = $('#btn-save');
+    b.classList.toggle('dirty', d);
+    b.title = d ? 'Speichern – Strg+S (Änderungen sind noch nicht als Datei gespeichert)' : 'Speichern – Strg+S';
+  }
+  function bindUnload() {
+    window.addEventListener('beforeunload', function (e) {
+      if (!S.dirty || !S.hasContent()) return;
+      e.preventDefault();
+      e.returnValue = '';
+      return '';
+    });
+  }
+
   // ---------------------------------------------------------------- Werkzeugleiste
   function refreshToolbar() {
     var st = S.doc.settings, sel = E.selection(), free = sel.filter(function (x) { return !x.locked; });
@@ -487,6 +557,7 @@
     var url = URL.createObjectURL(blob);
     download(url, S.fileName('json'));
     setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    S.markSaved();
   }
 
   function is3D() { return HP.view3d && HP.view3d.isVisible(); }
@@ -705,8 +776,8 @@
     return 'Hallendrittel ' + region;
   }
   function currentRegion() { return S.doc.settings.region || 'all'; }
-  function equipIn(region) {
-    return S.doc.items.filter(function (it) { return it.type === 'equip' && inRegion(it, region); });
+  function equipIn(region, items) {
+    return (items || S.doc.items).filter(function (it) { return it.type === 'equip' && inRegion(it, region); });
   }
 
   function clearHall() {
@@ -726,9 +797,9 @@
   }
 
   // Geräte zu Zeilen zusammenfassen: umgedrehte Bank = Langbank, Kasten nach Teilen getrennt
-  function materialRows(region) {
+  function materialRows(region, items) {
     var EQ = HP.equipment, rows = {}, order = [];
-    equipIn(region).forEach(function (it) {
+    equipIn(region, items).forEach(function (it) {
       var def = EQ.get(it.kind);
       if (!def) return;
       var base = def.material ? EQ.get(def.material) || def : def;
@@ -754,6 +825,26 @@
     });
     return order;
   }
+  // Alle Aufbauten: je Gerät der höchste Bedarf, im Hinweis die Anzahl je Aufbau
+  function materialRowsAll(region) {
+    var map = {}, order = [];
+    S.doc.setups.forEach(function (st) {
+      materialRows(region, st.items).forEach(function (r) {
+        var m = map[r.key];
+        if (!m) { m = map[r.key] = { key: r.key, name: r.name, cat: r.cat, idx: r.idx, count: 0, per: [] }; order.push(m); }
+        m.count = Math.max(m.count, r.count);
+        m.per.push(st.name + ': ' + r.count);
+      });
+    });
+    order.sort(function (a, b) { return a.idx - b.idx || a.key.localeCompare(b.key, 'de', { numeric: true }); });
+    order.forEach(function (m) { m.detail = m.per.join(' · '); });
+    return order;
+  }
+  function rowsFor(region, scope) { return scope === 'all' && S.doc.setups.length > 1 ? materialRowsAll(region) : materialRows(region); }
+  function scopeName(scope) {
+    if (S.doc.setups.length < 2) return '';
+    return scope === 'all' ? 'alle Aufbauten (Höchstbedarf)' : 'Aufbau „' + S.setupName() + '“';
+  }
   var CAT_NAMES = { gross: 'Großgeräte', klein: 'Kleingeräte' };
   function materialGroups(rows) {
     var g = [];
@@ -765,11 +856,11 @@
   }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
-  var matRegion = 'all';
-  function materialText(region) {
-    var rows = materialRows(region), total = 0, out = [];
+  var matRegion = 'all', matSetup = 'cur';
+  function materialText(region, scope) {
+    var rows = rowsFor(region, scope), total = 0, out = [], sn = scopeName(scope);
     out.push('Materialliste' + (S.doc.title ? ' – ' + S.doc.title : ''));
-    out.push(HP.config.hallTypes[S.hallType()].name + ', ' + regionName(region));
+    out.push(HP.config.hallTypes[S.hallType()].name + ', ' + regionName(region) + (sn ? ', ' + sn : ''));
     materialGroups(rows).forEach(function (g) {
       out.push('', g.name + ':');
       g.rows.forEach(function (r) { total += r.count; out.push('  ' + r.count + ' × ' + r.name + (r.detail ? ' (' + r.detail + ')' : '')); });
@@ -780,7 +871,7 @@
   }
 
   function renderMaterial() {
-    var rows = materialRows(matRegion), total = 0, h = '';
+    var rows = rowsFor(matRegion, matSetup), total = 0, h = '';
     materialGroups(rows).forEach(function (g) {
       h += '<h3>' + esc(g.name) + '</h3><table>';
       g.rows.forEach(function (r) {
@@ -806,15 +897,20 @@
     document.getElementById('mat-scope-wrap').hidden = !multi;
     matRegion = multi ? region : 'all';
     sel.value = matRegion;
+    var ms = document.getElementById('mat-setup'), many = S.doc.setups.length > 1;
+    ms.innerHTML = many ? '<option value="cur">Aktueller Aufbau: ' + esc(S.setupName()) + '</option><option value="all">Alle ' + S.doc.setups.length + ' Aufbauten (Höchstbedarf)</option>' : '';
+    document.getElementById('mat-setup-wrap').hidden = !many;
+    if (!many) matSetup = 'cur';
+    ms.value = matSetup;
     renderMaterial();
     document.getElementById('mat-dlg').hidden = false;
     document.getElementById('mat-close').focus();
   }
   function closeMaterial() { document.getElementById('mat-dlg').hidden = true; }
 
-  function materialHTML(region) {
-    var rows = materialRows(region), total = 0;
-    var h = '<p class="meta">' + esc(HP.config.hallTypes[S.hallType()].name + ' · ' + regionName(region)) + '</p>';
+  function materialHTML(region, scope) {
+    var rows = rowsFor(region, scope), total = 0, sn = scopeName(scope);
+    var h = '<p class="meta">' + esc(HP.config.hallTypes[S.hallType()].name + ' · ' + regionName(region) + (sn ? ' · ' + sn : '')) + '</p>';
     materialGroups(rows).forEach(function (g) {
       h += '<h2>' + esc(g.name) + '</h2><table><tr><th class="chk"></th><th class="n">Anzahl</th><th>Gerät</th><th>Hinweis</th></tr>';
       g.rows.forEach(function (r) {
@@ -830,22 +926,22 @@
   // Druckbereich vorbereiten: mode 'plan' | 'mat'; withList: 'side' | 'page' | false
   function setPrintMode(mode, withList) {
     var area = document.getElementById('print-area');
-    area.classList.remove('mat', 'with-list', 'side', 'page');
-    if (mode === 'mat') area.classList.add('mat');
+    area.classList.remove('mat', 'with-list', 'side', 'page', 'cards');
+    if (mode === 'mat' || mode === 'cards') area.classList.add(mode);
     if (withList) area.classList.add('with-list', withList);
-    var done = function () { area.classList.remove('mat', 'with-list', 'side', 'page'); window.removeEventListener('afterprint', done); };
+    var done = function () { area.classList.remove('mat', 'with-list', 'side', 'page', 'cards'); window.removeEventListener('afterprint', done); };
     window.addEventListener('afterprint', done);
   }
 
   function printMaterial() {
-    document.getElementById('print-mat').innerHTML = materialHTML(matRegion);
+    document.getElementById('print-mat').innerHTML = materialHTML(matRegion, matSetup);
     document.getElementById('print-title').textContent = 'Materialliste' + (S.doc.title ? ' – ' + S.doc.title : '');
     setPrintMode('mat', false);
     window.print();
   }
 
   function copyMaterial() {
-    var text = materialText(matRegion), msg = document.getElementById('mat-msg');
+    var text = materialText(matRegion, matSetup), msg = document.getElementById('mat-msg');
     var ok = function () { msg.textContent = 'Liste kopiert – z. B. in den Stundenentwurf einfügen.'; };
     var fallback = function () {
       var ta = document.createElement('textarea');
@@ -862,6 +958,7 @@
 
   function bindMaterial() {
     document.getElementById('mat-scope').addEventListener('change', function () { matRegion = this.value; renderMaterial(); });
+    document.getElementById('mat-setup').addEventListener('change', function () { matSetup = this.value; renderMaterial(); });
     document.getElementById('mat-print').addEventListener('click', printMaterial);
     document.getElementById('mat-copy').addEventListener('click', copyMaterial);
     document.getElementById('mat-close').addEventListener('click', closeMaterial);
@@ -873,6 +970,7 @@
     document.getElementById('prn-list').checked = !!expOpts.printList;
     document.getElementById('prn-pos').value = expOpts.printListPos || 'side';
     syncPrintControls();
+    syncCardsInfo();
     document.getElementById('print-dlg').hidden = false;
     document.getElementById('prn-go').focus();
   }
@@ -886,6 +984,88 @@
   }
   function closePrint() { document.getElementById('print-dlg').hidden = true; }
 
+  // ---------------------------------------------------------------- Stationskarten
+  // Stationen = Geräte mit Nummer (gleiche Nummer = eine Station); ohne Nummer zählt die Beschriftung
+  function stations() {
+    var map = {}, list = [];
+    S.doc.items.forEach(function (it) {
+      if (it.type !== 'equip') return;
+      var num = String(it.number || '').trim(), lbl = String(it.label || '').trim();
+      var key = num ? 'n:' + num : lbl ? 'l:' + lbl.toLowerCase() : null;
+      if (!key) return;
+      var s = map[key];
+      if (!s) { s = map[key] = { num: num, labels: [], ids: [], items: [] }; list.push(s); }
+      s.ids.push(it.id); s.items.push(it);
+      if (lbl && s.labels.indexOf(lbl) < 0) s.labels.push(lbl);
+    });
+    list.forEach(function (s) {
+      s.title = s.num ? 'Station ' + s.num : s.labels[0];
+      s.sub = s.num ? s.labels.join(' · ') : '';
+    });
+    list.sort(function (a, b) {
+      if (a.num && b.num) return a.num.localeCompare(b.num, 'de', { numeric: true });
+      if (a.num || b.num) return a.num ? -1 : 1;
+      return a.title.localeCompare(b.title, 'de');
+    });
+    return list;
+  }
+  function syncCardsInfo() {
+    var n = stations().length;
+    document.getElementById('cards-info').textContent = n
+      ? n + (n === 1 ? ' Station' : ' Stationen') + ' gefunden (Geräte mit Nummer; gleiche Nummer = eine Station). Je Karte: Ausschnitt, Material und Platz für die Aufgabe.'
+      : 'Noch keine Stationen: Geräten in den Eigenschaften eine Nummer geben (gleiche Nummer = eine Station) oder eine Beschriftung.';
+    document.getElementById('cards-go').disabled = !n;
+  }
+  var cardUrls = [];
+  function printCards() {
+    var list = stations();
+    if (!list.length) return;
+    var per = parseInt(document.getElementById('cards-per').value, 10) || 1, notes = document.getElementById('cards-notes').checked;
+    var btn = document.getElementById('cards-go');
+    btn.disabled = true; btn.textContent = '⏳ Karten werden erstellt …';
+    cardUrls.forEach(function (u) { URL.revokeObjectURL(u); }); cardUrls = [];
+    var ratio = 4 / 3, long = IOS ? 1100 : 1500, i = 0;
+    function next() {
+      if (i >= list.length) { finish(); return; }
+      var s = list[i++], b = E.boundsOf(s.ids);
+      if (!b) { s.url = ''; next(); return; }
+      var pad = 1.5, w = Math.max(b.w + 2 * pad, 6), h = Math.max(b.h + 2 * pad, 4.5);
+      var box = { x: b.x + b.w / 2 - w / 2, y: b.y + b.h / 2 - h / 2, width: w, height: h };
+      var cv = E.exportCanvas(1, { box: box, title: '', ratio: ratio, longSide: long });
+      cv.toBlob(function (blob) {
+        cv.width = cv.height = 0;
+        s.url = blob ? URL.createObjectURL(blob) : '';
+        if (s.url) cardUrls.push(s.url);
+        next();
+      }, 'image/png');
+    }
+    function finish() {
+      var h = '', doc = S.displayTitle();
+      for (var p = 0; p < list.length; p += per) {
+        h += '<div class="card-page per-' + per + '">';
+        list.slice(p, p + per).forEach(function (s) {
+          var mat = materialRows('all', s.items).map(function (r) { return '<li>' + r.count + ' × ' + esc(r.name) + '</li>'; }).join('');
+          h += '<section class="card">' + (doc ? '<p class="doc">' + esc(doc) + '</p>' : '') + '<h2>' + esc(s.title) + '</h2>' + (s.sub ? '<p class="sub">' + esc(s.sub) + '</p>' : '') +
+            '<div class="card-body">' + (s.url ? '<img alt="" src="' + s.url + '">' : '') + '<div class="card-text"><b>Material</b><ul>' + mat + '</ul>' +
+            (notes ? '<div class="notes"><b>Aufgabe / Hinweise</b><i></i><i></i><i></i><i></i><i></i></div>' : '') + '</div></div></section>';
+        });
+        h += '</div>';
+      }
+      document.getElementById('print-cards').innerHTML = h;
+      btn.disabled = false; btn.textContent = '🗂 Stationskarten drucken';
+      closePrint();
+      setPrintMode('cards', false);
+      var imgs = Array.prototype.slice.call(document.querySelectorAll('#print-cards img')), left = imgs.length;
+      var go = function () { window.print(); };
+      if (!left) { go(); return; }
+      imgs.forEach(function (im) {
+        var one = function () { if (--left === 0) go(); };
+        if (im.complete) one(); else { im.onload = one; im.onerror = one; }
+      });
+    }
+    next();
+  }
+
   function printView() {
     var withList = document.getElementById('prn-list').checked ? document.getElementById('prn-pos').value : false;
     expOpts.printList = !!withList;
@@ -893,7 +1073,7 @@
     try { localStorage.setItem(EXP_KEY, JSON.stringify(expOpts)); } catch (e) { /* egal */ }
     closePrint();
     var url = is3D() ? HP.view3d.exportPNG(2, { longSide: Math.min(2600, EXPORT_LONG_3D) }) : E.exportPNG(2, { title: '', longSide: Math.min(2600, EXPORT_LONG) });
-    $('#print-title').textContent = S.doc.title || 'Hallenaufbau';
+    $('#print-title').textContent = S.displayTitle() || 'Hallenaufbau';
     document.getElementById('print-mat').innerHTML = withList
       ? (withList === 'page' ? '<h1>Materialliste' + (S.doc.title ? ' – ' + esc(S.doc.title) : '') + '</h1>' : '<h1 class="side-h">Materialliste</h1>') + materialHTML(currentRegion())
       : '';
@@ -905,6 +1085,7 @@
 
   function bindPrint() {
     document.getElementById('prn-list').addEventListener('change', syncPrintControls);
+    document.getElementById('cards-go').addEventListener('click', printCards);
     document.getElementById('prn-go').addEventListener('click', printView);
     document.getElementById('prn-close').addEventListener('click', closePrint);
     document.getElementById('print-dlg').addEventListener('click', function (e) { if (e.target.id === 'print-dlg') closePrint(); });
@@ -1105,6 +1286,7 @@
       var mod = e.ctrlKey || e.metaKey, k = e.key;
       // Solange ein Dialog offen ist, wirken die Tastenkürzel nicht auf den Plan
       if (!document.getElementById('export-dlg').hidden || !document.getElementById('mat-dlg').hidden || !document.getElementById('print-dlg').hidden) return;
+      if (k === 'Escape' && !$('#setup-menu').hidden) { closeSetupMenu(); return; }
       if (mod && (k === 's' || k === 'S')) { e.preventDefault(); saveJSON(); return; }
       if (typing) { if (k === 'Escape') e.target.blur(); return; }
       if (mod && (k === 'z' || k === 'Z')) { e.preventDefault(); if (e.shiftKey) S.redo(); else S.undo(); return; }
@@ -1147,6 +1329,10 @@
       bindPrint();
       bindFullscreen();
       bindTouchGuards();
+      bindSetups();
+      bindUnload();
+      buildSetups();
+      dirtyMark();
       $('#title').value = S.doc.title || '';
       if (window.matchMedia && window.matchMedia('(orientation: portrait) and (max-width: 1100px)').matches) $('#app').classList.add('palette-closed');
       syncPanelButtons();
@@ -1155,8 +1341,10 @@
     },
     refresh: function () { buildProps(); refreshToolbar(); },
     refreshToolbar: refreshToolbar,
+    setups: buildSetups,
+    dirtyMark: dirtyMark,
     sportToggles: buildSportToggles,
     scaleBar: updateScaleBar,
-    loaded: function () { $('#title').value = S.doc.title || ''; buildSportToggles(); }
+    loaded: function () { $('#title').value = S.doc.title || ''; buildSportToggles(); buildSetups(); }
   };
 })();

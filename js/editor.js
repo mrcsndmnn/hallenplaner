@@ -1252,13 +1252,15 @@
   // Bildausschnitt für den Export: gewählter Hallenbereich oder aktuelle Bildschirmansicht (+ Titelzeile)
   function exportBox(opts) {
     var b;
-    if (opts.area === 'view') {
+    if (opts.box) {
+      b = { x: opts.box.x, y: opts.box.y, width: opts.box.width, height: opts.box.height };
+    } else if (opts.area === 'view') {
       var p0 = toWorld({ x: 0, y: 0 }), p1 = toWorld({ x: stage.width(), y: stage.height() });
       b = { x: p0.x, y: p0.y, width: p1.x - p0.x, height: p1.y - p0.y };
     } else {
       b = regionBounds(settings().region);
     }
-    var title = opts.title !== undefined ? opts.title : S.doc.title;
+    var title = opts.title !== undefined ? opts.title : S.displayTitle();
     var th = title ? Math.max(0.6, Math.min(3, 0.075 * b.height)) : 0;
     return { x: b.x, y: b.y - th, width: b.width, height: b.height + th, th: th, title: title };
   }
@@ -1304,7 +1306,7 @@
     var keep = { scale: scale, x: stage.x(), y: stage.y() };
     var sel = selectedId;
     // Abgedunkelte Nachbarbereiche bleiben sichtbar, wenn das Format über den Hallenbereich hinausreicht
-    tr.nodes([]); handlesGroup.visible(false); draftGroup.visible(false); guideGroup.visible(false); dimGroup.visible(opts.area !== 'view' && !!opts.ratio);
+    tr.nodes([]); handlesGroup.visible(false); draftGroup.visible(false); guideGroup.visible(false); dimGroup.visible(opts.area !== 'view' && !opts.box && !!opts.ratio);
     var extra = null;
     if (c.title) {
       extra = new Konva.Group();
@@ -1361,6 +1363,11 @@
     selected: selected,
     selectedId: function () { return selectedId; },
     selection: selItems,
+    // Umriss (Meter) einer Liste von Element-IDs
+    boundsOf: function (ids) {
+      var rs = ids.filter(function (id) { return nodes[id]; }).map(function (id) { return worldRect(nodes[id]); });
+      return rs.length ? unionRect(rs) : null;
+    },
     isMulti: isMulti,
     setSelection: setSelection,
     toggleSelect: toggleSelect,
