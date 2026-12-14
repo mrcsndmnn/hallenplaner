@@ -271,6 +271,24 @@
   var byId = {};
   list.forEach(function (d) { byId[d.id] = d; });
 
+  // Eigene Standardmaße je Gerät („Maße als Standard“), gespeichert im Browser
+  var STD_KEY = 'hallenplaner.equipStd', custom = {};
+  try { custom = JSON.parse(localStorage.getItem(STD_KEY) || '{}') || {}; } catch (e) { custom = {}; }
+  function saveStd() { try { localStorage.setItem(STD_KEY, JSON.stringify(custom)); } catch (e) { /* */ } }
+  // Werkskatalog + eigene Werte: { w, h, height, parts, custom: true|false }
+  function std(kind) {
+    var d = byId[kind];
+    if (!d) return null;
+    var c = custom[kind] || {};
+    return { w: c.w || d.w, h: c.h || d.h, height: c.height || d.height, parts: c.parts || d.parts, custom: !!custom[kind] };
+  }
+  function rgba(hex, a) {
+    var c = String(hex || '#000').replace('#', '');
+    if (c.length === 3) c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
+    var n = parseInt(c, 16) || 0;
+    return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+
   // Stapeln: Auf diesen Geräten kann etwas liegen (Oberfläche = Gerätehöhe)
   var SUPPORT = { softmat: 1, mat: 1, bench: 1, benchup: 1, box: 1, boxtop: 1, boxtopup: 1, boxmid: 1, springboard: 1, bock: 1 };
   // Diese Geräte stehen immer auf dem Boden bzw. hängen an Wand/Decke
@@ -280,7 +298,7 @@
     var def = byId[it.kind] || {};
     if (it.kind === 'kasten') return Math.max(1, parseInt(it.parts, 10) || 5) * 0.2;
     if (typeof it.height === 'number' && it.height > 0) return it.height;
-    return def.height || 0.3;
+    return (custom[it.kind] && custom[it.kind].height) || def.height || 0.3;
   }
 
   // Ecken des gedrehten Rechtecks (leicht verkleinert, damit bloßes Berühren nicht zählt)
@@ -333,6 +351,15 @@
   HP.equipment = {
     heightOf: heightOf,
     stack: stack,
+    std: std,
+    rgba: rgba,
+    setStd: function (kind, v) {
+      if (!byId[kind]) return;
+      var o = {};
+      ['w', 'h', 'height', 'parts'].forEach(function (k) { if (typeof v[k] === 'number' && v[k] > 0) o[k] = v[k]; });
+      custom[kind] = o; saveStd();
+    },
+    clearStd: function (kind) { delete custom[kind]; saveStd(); },
     list: list,
     get: function (id) { return byId[id]; },
     groups: { gross: 'Großgeräte', klein: 'Kleingeräte' },

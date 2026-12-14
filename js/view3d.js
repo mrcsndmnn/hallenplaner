@@ -369,15 +369,31 @@
         g.translate(it.x, it.y); g.rotate((it.rotation || 0) * RAD);
         HP.fields.build(it.sport, it).forEach(function (p) { prim(p, it.color, it.width || C.lineWidth); });
       } else if (it.type === 'line') {
-        g.beginPath(); g.moveTo(it.x1, it.y1); g.lineTo(it.x2, it.y2);
-        g.lineCap = 'round';
+        var al = Math.max(0.35, (it.width || 0.05) * 7);
+        var ang = Math.atan2(it.y2 - it.y1, it.x2 - it.x1), len = Math.hypot(it.x2 - it.x1, it.y2 - it.y1);
+        var cut = it.arrow ? Math.min(al * 0.8, len / 2) : 0;
+        var sx = it.x1 + (it.arrow === 'both' ? Math.cos(ang) * cut : 0), sy = it.y1 + (it.arrow === 'both' ? Math.sin(ang) * cut : 0);
+        g.beginPath(); g.moveTo(sx, sy); g.lineTo(it.x2 - Math.cos(ang) * cut, it.y2 - Math.sin(ang) * cut);
+        g.lineCap = it.arrow ? 'butt' : 'round';
         stroke(it.color, it.width, it.dash);
+        if (it.arrow) {
+          var head = function (x, y, a) {
+            g.beginPath(); g.moveTo(x, y);
+            g.lineTo(x - Math.cos(a) * al + Math.sin(a) * al * 0.375, y - Math.sin(a) * al - Math.cos(a) * al * 0.375);
+            g.lineTo(x - Math.cos(a) * al - Math.sin(a) * al * 0.375, y - Math.sin(a) * al + Math.cos(a) * al * 0.375);
+            g.closePath(); g.fillStyle = it.color; g.fill();
+          };
+          head(it.x2, it.y2, ang);
+          if (it.arrow === 'both') head(it.x1, it.y1, ang + Math.PI);
+        }
       } else if (it.type === 'rect') {
         g.translate(it.x, it.y); g.rotate((it.rotation || 0) * RAD);
         g.beginPath(); g.rect(-it.w / 2, -it.h / 2, it.w, it.h);
+        if (it.fill) { g.fillStyle = HP.equipment.rgba(it.color, 0.22); g.fill(); }
         stroke(it.color, it.width, it.dash);
       } else if (it.type === 'circle') {
         g.beginPath(); g.arc(it.x, it.y, it.r, 0, Math.PI * 2);
+        if (it.fill) { g.fillStyle = HP.equipment.rgba(it.color, 0.22); g.fill(); }
         stroke(it.color, it.width, it.dash);
       } else if (it.type === 'arc') {
         g.translate(it.x, it.y); g.rotate((it.rotation || 0) * RAD);

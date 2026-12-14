@@ -56,7 +56,8 @@
     ['gross', 'klein'].forEach(function (cat) {
       html += '<h2>' + HP.equipment.groups[cat] + '</h2><div class="equip-grid">';
       HP.equipment.list.filter(function (d) { return d.cat === cat; }).forEach(function (d) {
-        var size = d.round ? 'Ø ' + fmt(d.w, 2) + ' m' : fmt(d.w, 2) + ' × ' + fmt(d.h, 2) + ' m';
+        var sd = HP.equipment.std(d.id);
+        var size = (d.round ? 'Ø ' + fmt(sd.w, 2) + ' m' : fmt(sd.w, 2) + ' × ' + fmt(sd.h, 2) + ' m') + (sd.custom ? ' ★' : '');
         html += '<button class="equip" data-kind="' + d.id + '" title="' + esc(d.name) + ' einfügen"><img src="' + icons[d.id] + '" alt=""><span>' + esc(d.name) + '</span><small>' + size + '</small></button>';
       });
       html += '</div>';
@@ -151,6 +152,8 @@
     var name;
     if (it.type === 'equip') name = (HP.equipment.get(it.kind) || {}).name || 'Unbekanntes Gerät (' + it.kind + ')';
     else if (it.type === 'field') name = it.sport === 'center' ? 'Mittelkreis' : C.sportNames[it.sport] + 'feld';
+    else if (it.type === 'line' && it.arrow) name = 'Pfeil';
+    else if ((it.type === 'rect' || it.type === 'circle') && it.fill) name = it.type === 'rect' ? 'Zone' : 'Zone (rund)';
     else name = TYPE_NAMES[it.type] + (it.sport ? ' (' + C.sportNames[it.sport] + ')' : '');
     h += '<div class="item-name">' + esc(name) + (it.locked ? ' 🔒' : '') + '</div>';
 
@@ -180,7 +183,15 @@
         var u = S.find(stk.under), un = u ? (HP.equipment.get(u.kind) || {}).name : '';
         h += '<p class="hint">Liegt in 3D auf: <b>' + esc(un) + '</b> (Unterkante ' + fmt(stk.base, 2) + ' m). „Nach hinten“ legt es darunter.</p>';
       }
-      if (!def.unknown) h += '<button class="act wide" data-act="resetSize"' + (it.locked ? ' disabled' : '') + '>Originalmaß (' + fmt(def.w, 2) + (def.round ? ' m Ø' : ' × ' + fmt(def.h, 2) + ' m') + ')</button>';
+      if (!def.unknown) {
+        var sd = HP.equipment.std(it.kind), sz = function (o) { return fmt(o.w, 2) + (def.round ? ' m Ø' : ' × ' + fmt(o.h, 2) + ' m'); };
+        h += '<h2>Standardmaß</h2><div class="actions std-actions">';
+        h += '<button class="act" data-act="saveStd" title="Länge, Breite' + (it.kind === 'kasten' ? ', Teile' : ', Höhe') + ' dieses Geräts für alle neu eingefügten Geräte dieser Art übernehmen">★ Maße als Standard</button>';
+        h += '<button class="act" data-act="resetSize"' + (it.locked ? ' disabled' : '') + '>↺ Standardmaß (' + sz(sd) + ')</button>';
+        h += '</div>';
+        if (sd.custom) h += '<p class="hint">Eigener Standard gespeichert. Werksmaß: ' + sz(def) + ' · <button class="linkish" data-act="clearStd">Werksmaß wiederherstellen</button></p>';
+        h += '<p class="hint" id="std-msg"></p>';
+      }
     } else if (it.type === 'field') {
       h += '<label class="field-row" style="margin-top:8px">Linienbreite (cm)<input type="number" data-key="width" min="1" max="50" step="1" value="' + Math.round((it.width || C.lineWidth) * 100) + '"></label>';
       if (it.sport === 'center') {
@@ -197,7 +208,13 @@
           '<label class="field-row">Breite (m)<input type="number" data-key="h" min="0.05" step="0.1" value="' + String(Math.round(it.h * 100) / 100) + '"></label></div>';
       } else if (it.type === 'circle') {
         h += '<label class="field-row">Radius (m)<input type="number" data-key="r" min="0.05" step="0.1" value="' + String(Math.round(it.r * 100) / 100) + '"></label>';
-      } else if (it.type === 'line') {
+      }
+      if (it.type === 'rect' || it.type === 'circle') {
+        h += '<div class="field-row">Fläche<div class="seg"><button data-fill="0" aria-pressed="' + !it.fill + '">Nur Rand</button><button data-fill="1" aria-pressed="' + !!it.fill + '">▨ Gefüllt (Zone)</button></div></div>';
+      }
+      if (it.type === 'line') {
+        var ar = it.arrow || '';
+        h += '<div class="field-row">Pfeilspitze<div class="seg"><button data-arrow="" aria-pressed="' + (ar === '') + '">───</button><button data-arrow="end" aria-pressed="' + (ar === 'end') + '">──➝</button><button data-arrow="both" aria-pressed="' + (ar === 'both') + '">⟵⟶</button></div></div>';
         h += '<p class="hint">Länge: ' + fmt(Math.hypot(it.x2 - it.x1, it.y2 - it.y1), 2) + ' m · Endpunkte ziehen zum Ändern.</p>';
       }
     }
@@ -254,6 +271,8 @@
         return;
       }
       if (b.dataset.dash !== undefined) { E.update({ dash: b.dataset.dash === '1' }); return; }
+      if (b.dataset.fill !== undefined) { E.update({ fill: b.dataset.fill === '1' ? true : undefined }); return; }
+      if (b.dataset.arrow !== undefined) { E.update({ arrow: b.dataset.arrow || undefined }); return; }
       if (b.dataset.drawdash !== undefined) { E.drawStyle.dash = b.dataset.drawdash === '1'; buildProps(); return; }
       var a = b.dataset.act;
       if (a === 'rotate') E.rotateSelected(90);
@@ -264,6 +283,17 @@
       else if (a === 'ungroup') E.ungroup();
       else if (a === 'delete') E.removeSelected();
       else if (a === 'resetSize') E.resetSize();
+      else if (a === 'saveStd' || a === 'clearStd') {
+        var cur = E.selected();
+        if (!cur || cur.type !== 'equip') return;
+        if (a === 'saveStd') {
+          HP.equipment.setStd(cur.kind, { w: cur.w, h: cur.h, height: typeof cur.height === 'number' ? cur.height : undefined, parts: cur.kind === 'kasten' ? (parseInt(cur.parts, 10) || undefined) : undefined });
+        } else HP.equipment.clearStd(cur.kind);
+        buildPalette();
+        buildProps();
+        var m = document.getElementById('std-msg');
+        if (m) m.textContent = a === 'saveStd' ? 'Gespeichert: Neue „' + (HP.equipment.get(cur.kind) || {}).name + '“ werden mit diesen Maßen eingefügt.' : 'Werksmaß ist wieder Standard.';
+      }
       else if (a === 'centerHall') E.update({ x: C.hall.length / 2, y: C.hall.width / 2 });
     });
   }
@@ -293,6 +323,8 @@
       hint.hidden = false;
       hint.textContent = t === 'line' ? 'Linie: Startpunkt und Endpunkt antippen (oder ziehen) · Esc bricht ab'
         : t === 'rect' ? 'Rechteck: zwei gegenüberliegende Ecken antippen (oder ziehen)'
+          : t === 'arrow' ? 'Pfeil / Laufweg: Start und Ziel antippen (oder ziehen) · Esc bricht ab'
+          : t === 'zone' ? 'Zone: zwei gegenüberliegende Ecken antippen (oder ziehen) – z. B. Sicherheits- oder Landezone'
           : 'Kreis: Mittelpunkt und einen Randpunkt antippen (oder ziehen)';
     }
   }

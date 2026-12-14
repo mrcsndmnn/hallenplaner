@@ -261,6 +261,7 @@
     return n;
   }
 
+  function arrowLen(it) { return Math.max(0.35, (it.width || 0.05) * 7); }
   function dashOf(it) { return it.dash ? [Math.max(0.15, it.width * 3), Math.max(0.15, it.width * 3)] : null; }
 
   function makeNode(it) {
@@ -270,7 +271,13 @@
       n = new Konva.Group(Object.assign({ x: it.x, y: it.y, rotation: it.rotation || 0 }, common));
       HP.fields.build(it.sport, it).forEach(function (p) { n.add(primitive(p, it.color, it.width || C.lineWidth)); });
     } else if (it.type === 'line') {
-      n = new Konva.Line(Object.assign({ points: [it.x1, it.y1, it.x2, it.y2], stroke: it.color, strokeWidth: it.width, lineCap: 'round', dash: dashOf(it), dashEnabled: !!it.dash }, common));
+      var lo = Object.assign({ points: [it.x1, it.y1, it.x2, it.y2], stroke: it.color, strokeWidth: it.width, lineCap: 'round', dash: dashOf(it), dashEnabled: !!it.dash }, common);
+      if (it.arrow) {
+        // Pfeil (Laufweg): Spitze am Ende, bei „both“ an beiden Enden
+        n = new Konva.Arrow(Object.assign(lo, { fill: it.color, pointerLength: arrowLen(it), pointerWidth: arrowLen(it) * 0.75, pointerAtBeginning: it.arrow === 'both', lineCap: 'butt' }));
+      } else {
+        n = new Konva.Line(lo);
+      }
       strokeNodes.push(n);
     } else if (it.type === 'arc') {
       n = arcShape(it);
@@ -278,11 +285,13 @@
       if (it.dash) n.dash([0.15, 0.15]);
       strokeNodes.push(n);
     } else if (it.type === 'circle') {
-      n = new Konva.Circle(Object.assign({ x: it.x, y: it.y, radius: it.r, stroke: it.color, strokeWidth: it.width, dash: dashOf(it), dashEnabled: !!it.dash }, common));
+      n = new Konva.Circle(Object.assign({ x: it.x, y: it.y, radius: it.r, stroke: it.color, strokeWidth: it.width, dash: dashOf(it), dashEnabled: !!it.dash,
+        fill: it.fill ? HP.equipment.rgba(it.color, 0.22) : null, fillEnabled: !!it.fill }, common));
       strokeNodes.push(n);
     } else if (it.type === 'rect') {
       n = new Konva.Rect(Object.assign({ x: it.x, y: it.y, width: it.w, height: it.h, offsetX: it.w / 2, offsetY: it.h / 2,
-        rotation: it.rotation || 0, stroke: it.color, strokeWidth: it.width, dash: dashOf(it), dashEnabled: !!it.dash }, common));
+        rotation: it.rotation || 0, stroke: it.color, strokeWidth: it.width, dash: dashOf(it), dashEnabled: !!it.dash,
+        fill: it.fill ? HP.equipment.rgba(it.color, 0.22) : null, fillEnabled: !!it.fill }, common));
       strokeNodes.push(n);
     } else if (it.type === 'equip') {
       n = new Konva.Group(Object.assign({ x: it.x, y: it.y, rotation: it.rotation || 0 }, common));
@@ -688,7 +697,9 @@
     var a = draft.start, b = draft.end, st = HP.editor.drawStyle;
     var o = { stroke: st.color, strokeWidth: st.width, dash: [0.3, 0.2], opacity: 0.8 };
     if (tool === 'line') draftGroup.add(new Konva.Line(Object.assign({ points: [a.x, a.y, b.x, b.y] }, o)));
-    if (tool === 'rect') draftGroup.add(new Konva.Rect(Object.assign({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) }, o)));
+    if (tool === 'arrow') draftGroup.add(new Konva.Arrow(Object.assign({ points: [a.x, a.y, b.x, b.y], fill: st.color, pointerLength: arrowLen(st), pointerWidth: arrowLen(st) * 0.75 }, o)));
+    if (tool === 'rect' || tool === 'zone') draftGroup.add(new Konva.Rect(Object.assign({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y),
+      fill: tool === 'zone' ? HP.equipment.rgba(st.color, 0.22) : null }, o)));
     if (tool === 'circle') draftGroup.add(new Konva.Circle(Object.assign({ x: a.x, y: a.y, radius: Math.hypot(b.x - a.x, b.y - a.y) }, o)));
     draftGroup.add(new Konva.Circle({ x: a.x, y: a.y, radius: 6 / scale, fill: st.color }));
     stage.batchDraw();
@@ -697,11 +708,13 @@
   function finishDraft() {
     var a = draft.start, b = draft.end, st = HP.editor.drawStyle, item = null;
     var base = { id: S.uid(), color: st.color, width: st.width, dash: st.dash };
-    if (tool === 'line' && Math.hypot(b.x - a.x, b.y - a.y) > 0.05) {
+    if ((tool === 'line' || tool === 'arrow') && Math.hypot(b.x - a.x, b.y - a.y) > 0.05) {
       item = Object.assign({ type: 'line', x1: round(a.x), y1: round(a.y), x2: round(b.x), y2: round(b.y) }, base);
-    } else if (tool === 'rect' && Math.abs(b.x - a.x) > 0.05 && Math.abs(b.y - a.y) > 0.05) {
+      if (tool === 'arrow') item.arrow = 'end';
+    } else if ((tool === 'rect' || tool === 'zone') && Math.abs(b.x - a.x) > 0.05 && Math.abs(b.y - a.y) > 0.05) {
       var w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
       item = Object.assign({ type: 'rect', x: round(Math.min(a.x, b.x) + w / 2), y: round(Math.min(a.y, b.y) + h / 2), w: round(w), h: round(h), rotation: 0 }, base);
+      if (tool === 'zone') item.fill = true;
     } else if (tool === 'circle' && Math.hypot(b.x - a.x, b.y - a.y) > 0.05) {
       item = Object.assign({ type: 'circle', x: round(a.x), y: round(a.y), r: round(Math.hypot(b.x - a.x, b.y - a.y)) }, base);
     }
@@ -735,10 +748,10 @@
   function insertEquipment(kind, at) {
     var def = HP.equipment.get(kind);
     if (!def) return;
-    var p = maybeSnap(at || viewCenter());
-    var item = { id: S.uid(), type: 'equip', kind: kind, x: round(p.x), y: round(p.y), w: def.w, h: def.h, rotation: 0,
+    var p = maybeSnap(at || viewCenter()), sd = HP.equipment.std(kind);
+    var item = { id: S.uid(), type: 'equip', kind: kind, x: round(p.x), y: round(p.y), w: sd.w, h: sd.h, rotation: 0,
       color: def.color, label: '', number: '' };
-    if (def.parts) item.parts = def.parts;
+    if (sd.parts) item.parts = sd.parts;
     if (tool !== 'select') setTool('select');
     S.change(function (d) { d.items.push(item); });
     select(item.id);
@@ -819,9 +832,9 @@
   function resetSize() {
     var it = selected();
     if (!it || it.type !== 'equip') return;
-    var def = HP.equipment.get(it.kind);
-    if (!def) return;
-    update({ w: def.w, h: def.h });
+    var sd = HP.equipment.std(it.kind);
+    if (!sd) return;
+    update({ w: sd.w, h: sd.h });
   }
 
   // Feld in einzelne Linien zerlegen
