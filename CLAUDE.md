@@ -23,7 +23,7 @@ Der vollständige Bauplan steht in [BAUPLAN.md](BAUPLAN.md).
 | `js/view3d.js` | 3D-Ansicht: Halle, Geräte als 3D-Körper, Kamera (Umlauf, Ansichten, Schülerblick), 3D-PNG |
 | `js/ui.js` | Werkzeugleiste, Gerätepalette, Eigenschaften-Panel, Tastenkürzel, Druckansicht |
 | `js/app.js` | Start und Verdrahtung |
-| `favicon.svg`, `favicon.ico`, `icons/` | App-Icon (Hallen-Draufsicht mit Sprungkasten und Ball): SVG ist die Vorlage, PNG/ICO daraus gerendert; `apple-touch-icon.png` ohne Rundung (iOS rundet selbst) |
+| `favicon.svg`, `favicon.ico`, `icons/` | App-Icon (Hallen-Draufsicht mit Langbank, Hütchen und Ball): SVG ist die Vorlage, PNG/ICO daraus gerendert; `apple-touch-icon.png` ohne Rundung (iOS rundet selbst) |
 | `manifest.webmanifest` | Name, Farben und Icons für „Zum Home-Bildschirm“ |
 
 ## Datenmodell (`HP.state.doc`)
