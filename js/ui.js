@@ -793,6 +793,25 @@
     syncFullscreen();
   }
 
+  // ---------------------------------------------------------------- Touch-Gesten
+  // Safari (iPad) hat im Vollbild eigene Gesten: nach unten wischen oder zwei Finger zusammenziehen
+  // beendet das Vollbild. Auf Plan und 3D-Fläche verarbeitet der Planer alle Gesten selbst – das wird
+  // Safari über preventDefault mitgeteilt, damit es nicht zusätzlich reagiert.
+  function guardTouch(el) {
+    if (!el) return;
+    var stop = function (e) { if (e.cancelable) e.preventDefault(); };
+    el.addEventListener('touchstart', stop, { passive: false });
+    el.addEventListener('touchmove', stop, { passive: false });
+  }
+  function bindTouchGuards() {
+    guardTouch(document.getElementById('stage'));
+    guardTouch(document.querySelector('#view3d canvas'));
+    // Safari-eigene Pinch-Ereignisse (gesturestart/-change) überall abfangen
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) {
+      document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false });
+    });
+  }
+
   // ---------------------------------------------------------------- 3D
   function camHint() {
     var V = HP.view3d, t = '';
@@ -953,6 +972,7 @@
       bindMaterial();
       bindPrint();
       bindFullscreen();
+      bindTouchGuards();
       $('#title').value = S.doc.title || '';
       if (window.matchMedia && window.matchMedia('(orientation: portrait) and (max-width: 1100px)').matches) $('#app').classList.add('palette-closed');
       syncPanelButtons();

@@ -43,6 +43,7 @@ Schritte 1–9 aus dem Bauplan sind umgesetzt (7–9 = 3D-Ansicht). Die 3D-Szene
 ## iPad / Safari
 
 - Safari auf iPad/iPhone hat ein enges Limit für Canvas-Speicher. Bild-Export daher **nie** über `stage.toDataURL()` (legt je Ebene zwei Canvas in voller Größe an), sondern über `HP.editor.exportCanvas()` bzw. `HP.view3d.exportCanvas()`: eine einzige Zeichenfläche, nach `toBlob` sofort mit `width = height = 0` freigeben. Auf iOS kleinere Bildgrößen (2D 2800 px, 3D 2048 px).
+- Im Vollbild beendet Safari (iPad) das Vollbild bei Wischen nach unten oder Pinch. Auf `#stage` und der 3D-Canvas daher `touchstart`/`touchmove` mit `preventDefault()` (passive: false) abfangen, außerdem `gesturestart/-change/-end` (siehe `bindTouchGuards()` in `ui.js`).
 
 
 ## Veröffentlichen
