@@ -149,7 +149,7 @@
       return;
     }
     var name;
-    if (it.type === 'equip') name = (HP.equipment.get(it.kind) || {}).name || 'Gerät';
+    if (it.type === 'equip') name = (HP.equipment.get(it.kind) || {}).name || 'Unbekanntes Gerät (' + it.kind + ')';
     else if (it.type === 'field') name = it.sport === 'center' ? 'Mittelkreis' : C.sportNames[it.sport] + 'feld';
     else name = TYPE_NAMES[it.type] + (it.sport ? ' (' + C.sportNames[it.sport] + ')' : '');
     h += '<div class="item-name">' + esc(name) + (it.locked ? ' 🔒' : '') + '</div>';
@@ -161,7 +161,7 @@
       h += '<div class="row2"><label class="field-row">Nummer<input type="text" data-key="number" maxlength="4" value="' + esc(it.number || '') + '"></label>';
       if (it.kind === 'kasten') h += '<label class="field-row">Kastenteile<input type="number" data-key="parts" min="1" max="8" step="1" value="' + esc(it.parts || '') + '"></label>';
       h += '</div>';
-      var def = HP.equipment.get(it.kind);
+      var def = HP.equipment.get(it.kind) || { w: it.w, h: it.h, height: 0.3, unknown: true };
       h += '<h2>Größe und Lage</h2>';
       if (def && def.round) {
         h += '<div class="row2"><label class="field-row">Durchmesser (m)<input type="number" data-key="diam" min="0.05" step="0.05" value="' + fmt(it.w, 2).replace(',', '.') + '"></label>';
@@ -180,7 +180,7 @@
         var u = S.find(stk.under), un = u ? (HP.equipment.get(u.kind) || {}).name : '';
         h += '<p class="hint">Liegt in 3D auf: <b>' + esc(un) + '</b> (Unterkante ' + fmt(stk.base, 2) + ' m). „Nach hinten“ legt es darunter.</p>';
       }
-      h += '<button class="act wide" data-act="resetSize"' + (it.locked ? ' disabled' : '') + '>Originalmaß (' + fmt(def.w, 2) + (def.round ? ' m Ø' : ' × ' + fmt(def.h, 2) + ' m') + ')</button>';
+      if (!def.unknown) h += '<button class="act wide" data-act="resetSize"' + (it.locked ? ' disabled' : '') + '>Originalmaß (' + fmt(def.w, 2) + (def.round ? ' m Ø' : ' × ' + fmt(def.h, 2) + ' m') + ')</button>';
     } else if (it.type === 'field') {
       h += '<label class="field-row" style="margin-top:8px">Linienbreite (cm)<input type="number" data-key="width" min="1" max="50" step="1" value="' + Math.round((it.width || C.lineWidth) * 100) + '"></label>';
       if (it.sport === 'center') {

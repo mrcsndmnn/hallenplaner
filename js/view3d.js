@@ -734,7 +734,7 @@
     if (!T) return false;
     canvas = el.querySelector('canvas');
     try {
-      renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true, preserveDrawingBuffer: true });
+      renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true });
     } catch (e) {
       renderer = null;
       return false;

@@ -159,9 +159,13 @@
     if (region && region !== 'all') {
       var b = [0].concat(C.dividers, [L]);
       var i = parseInt(region, 10) - 1;
-      if (i >= 0 && i < b.length - 1) return { x: b[i] - 0.3, y: -wall - RULER, width: b[i + 1] - b[i] + 0.6, height: W + 2 * wall + RULER };
+      if (i >= 0 && i < b.length - 1) {
+        var x0 = i === 0 ? -wall - RULER - 0.6 : b[i] - 0.3;
+        var x1 = i === b.length - 2 ? L + wall + 1 : b[i + 1] + 0.3;
+        return { x: x0, y: -wall - RULER, width: x1 - x0, height: W + 2 * wall + RULER };
+      }
     }
-    return { x: -wall - RULER, y: -wall - RULER, width: L + 2 * wall + RULER + 1, height: W + 2 * wall + RULER };
+    return { x: -wall - RULER - 0.6, y: -wall - RULER, width: L + 2 * wall + RULER + 1.6, height: W + 2 * wall + RULER };
   }
 
   function applySettings() {
@@ -816,6 +820,7 @@
     var it = selected();
     if (!it || it.type !== 'equip') return;
     var def = HP.equipment.get(it.kind);
+    if (!def) return;
     update({ w: def.w, h: def.h });
   }
 

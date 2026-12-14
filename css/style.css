@@ -22,6 +22,9 @@ body {
 }
 button, input, select { font: inherit; color: inherit; }
 
+/* Das hidden-Attribut gilt immer, auch wenn eine Regel display setzt */
+[hidden] { display: none !important; }
+
 #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 
 /* ---------- Werkzeugleiste ---------- */

@@ -341,7 +341,12 @@
     // Zeichnet das Gerät in die Gruppe g (ohne Trefferfläche/Beschriftung)
     drawInto: function (g, item) {
       var def = byId[item.kind];
-      if (!def) return;
+      if (!def) {
+        // Unbekanntes Gerät: graue, gestrichelte Fläche mit Fragezeichen
+        R(g, -item.w / 2, -item.h / 2, item.w, item.h, { fill: 'rgba(107,114,128,0.25)', stroke: '#6b7280', strokeWidth: Math.min(item.w, item.h) * 0.06, dash: [0.1, 0.06] });
+        T(g, '?', Math.min(item.w, item.h) * 0.6, { fill: '#374151' });
+        return;
+      }
       draw[def.draw](g, item.w, item.h, item.color || def.color, item);
     }
   };
