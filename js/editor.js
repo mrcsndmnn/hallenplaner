@@ -11,6 +11,10 @@
   var strokeNodes = [];                 // Knoten mit Linien-Treffer
   var hitRects = [];
   var selectedId = null;
+  var multi = [];                       // Mehrfachauswahl (ab 2 Elementen; dann ist selectedId null)
+  var multiMode = false;                // Tablet: Antippen fügt hinzu, Ziehen auf freier Fläche = Auswahlrahmen
+  var groupDrag = null, guideCache = null, pendingSingle = null;
+  var guideGroup;
   var tool = 'select';
   var listeners = [];
   var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
@@ -44,6 +48,7 @@
     labelsGroup = new Konva.Group({ listening: false });
     draftGroup = new Konva.Group({ listening: false });
     handlesGroup = new Konva.Group();
+    guideGroup = new Konva.Group({ listening: false });
     tr = new Konva.Transformer({
       anchorSize: coarse ? 28 : 14,
       anchorCornerRadius: coarse ? 14 : 3,
@@ -58,7 +63,7 @@
         return newBox;
       }
     });
-    contentLayer.add(linesGroup, equipGroup, labelsGroup, draftGroup, tr, handlesGroup);
+    contentLayer.add(linesGroup, equipGroup, labelsGroup, draftGroup, guideGroup, tr, handlesGroup);
 
     buildHall();
     bindPointer(container);
@@ -184,6 +189,9 @@
       var it = S.find(selectedId);
       if (it && it.type !== 'equip') select(null);
     }
+    if (st.lockLines && isMulti()) {
+      setSelection(multi.filter(function (id) { var x = S.find(id); return x && x.type === 'equip'; }), true);
+    }
     applyTransformer();
     stage.batchDraw();
   }
@@ -217,6 +225,7 @@
     var hw = C.hitPx / scale;
     strokeNodes.forEach(function (n) { n.hitStrokeWidth(Math.max(n.strokeWidth(), hw)); });
     positionHandles();
+    if (isMulti()) drawMultiMarks();
     fitAnchors();
     tr.forceUpdate();
     stage.batchDraw();
@@ -385,6 +394,8 @@
       }
     });
     if (selectedId && !nodes[selectedId]) selectedId = null;
+    multi = multi.filter(function (id) { return !!nodes[id]; });
+    if (multi.length === 1) { selectedId = multi[0]; multi = []; }
     afterView();
     applyTransformer();
     stage.batchDraw();
@@ -393,11 +404,225 @@
   // ---------------------------------------------------------------- Auswahl
   function select(id) {
     if (id && !nodes[id]) id = null;
-    if (id === selectedId) { applyTransformer(); return; }
+    if (!isMulti() && id === selectedId) { applyTransformer(); return; }
+    multi = [];
     selectedId = id;
     applyTransformer();
     emit('select');
   }
+
+  // ---------------------------------------------------------------- Mehrfachauswahl
+  function isMulti() { return multi.length > 1; }
+  function selIds() { return isMulti() ? multi.slice() : (selectedId ? [selectedId] : []); }
+  function selItems() { return selIds().map(function (id) { return S.find(id); }).filter(Boolean); }
+  function freeItems() { return selItems().filter(function (it) { return !it.locked; }); }
+
+  function setSelection(ids, silent) {
+    var seen = {};
+    ids = ids.filter(function (id) { if (!nodes[id] || seen[id]) return false; seen[id] = true; return true; });
+    if (ids.length > 1) { multi = ids; selectedId = null; }
+    else { multi = []; selectedId = ids[0] || null; }
+    applyTransformer();
+    if (!silent) emit('select');
+  }
+  function toggleSelect(id) {
+    var ids = selIds(), i = ids.indexOf(id);
+    if (i >= 0) ids.splice(i, 1); else ids.push(id);
+    setSelection(ids);
+  }
+  function selectAll() {
+    if (tool !== 'select') setTool('select');
+    setSelection(S.doc.items.filter(function (it) { return it.type === 'equip' && nodes[it.id]; }).map(function (it) { return it.id; }));
+  }
+
+  // Umriss eines Knotens in Metern (achsparallel)
+  function worldRect(n) {
+    var r = n.getClientRect({ skipShadow: true }), p = toWorld({ x: r.x, y: r.y });
+    return { x: p.x, y: p.y, w: r.width / scale, h: r.height / scale };
+  }
+  function unionRect(list) {
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    list.forEach(function (r) { x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h); });
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }
+
+  function drawMultiMarks() {
+    handlesGroup.destroyChildren();
+    if (!isMulti()) return;
+    var d = [5 / scale, 4 / scale], rects = [];
+    multi.forEach(function (id) {
+      var n = nodes[id], it = S.find(id);
+      if (!n || !it) return;
+      var r = worldRect(n);
+      rects.push(r);
+      handlesGroup.add(new Konva.Rect({ x: r.x, y: r.y, width: r.w, height: r.h, stroke: it.locked ? '#9ca3af' : '#1d4ed8', strokeWidth: 1.5, strokeScaleEnabled: false, dash: d, listening: false }));
+    });
+    if (rects.length) {
+      var u = unionRect(rects), pad = 6 / scale;
+      handlesGroup.add(new Konva.Rect({ x: u.x - pad, y: u.y - pad, width: u.w + 2 * pad, height: u.h + 2 * pad, stroke: '#1d4ed8', strokeWidth: 1, strokeScaleEnabled: false, dash: [2 / scale, 3 / scale], listening: false }));
+    }
+  }
+
+  function moveItem(it, dx, dy) {
+    if (it.type === 'line') { it.x1 = round(it.x1 + dx); it.x2 = round(it.x2 + dx); it.y1 = round(it.y1 + dy); it.y2 = round(it.y2 + dy); }
+    else { it.x = round(it.x + dx); it.y = round(it.y + dy); }
+  }
+  function rotateItemAround(it, cx, cy, deg) {
+    function R(x, y) { var q = rot(x - cx, y - cy, deg); return { x: round(cx + q.x), y: round(cy + q.y) }; }
+    if (it.type === 'line') {
+      var a = R(it.x1, it.y1), b = R(it.x2, it.y2);
+      it.x1 = a.x; it.y1 = a.y; it.x2 = b.x; it.y2 = b.y;
+      return;
+    }
+    var p = R(it.x, it.y);
+    it.x = p.x; it.y = p.y;
+    if (it.type !== 'circle') it.rotation = round((((it.rotation || 0) + deg) % 360 + 360) % 360);
+  }
+
+  // Ausrichten der Auswahl: left|hcenter|right|top|vmiddle|bottom
+  function alignSelected(mode) {
+    var list = freeItems().filter(function (it) { return nodes[it.id]; });
+    if (list.length < 2) return;
+    var rects = {}, all = selItems().filter(function (it) { return nodes[it.id]; }).map(function (it) { return (rects[it.id] = worldRect(nodes[it.id])); });
+    var u = unionRect(all);
+    S.change(function () {
+      list.forEach(function (o) {
+        var it = S.find(o.id), r = rects[o.id], dx = 0, dy = 0;
+        if (mode === 'left') dx = u.x - r.x;
+        else if (mode === 'right') dx = u.x + u.w - (r.x + r.w);
+        else if (mode === 'hcenter') dx = u.x + u.w / 2 - (r.x + r.w / 2);
+        else if (mode === 'top') dy = u.y - r.y;
+        else if (mode === 'bottom') dy = u.y + u.h - (r.y + r.h);
+        else if (mode === 'vmiddle') dy = u.y + u.h / 2 - (r.y + r.h / 2);
+        moveItem(it, dx, dy);
+      });
+    });
+  }
+
+  // Gleichmäßig verteilen (gleiche Abstände zwischen den Elementen), axis: 'h'|'v'
+  function distributeSelected(axis) {
+    var list = freeItems().filter(function (it) { return nodes[it.id]; }).map(function (it) { return { id: it.id, r: worldRect(nodes[it.id]) }; });
+    if (list.length < 3) return;
+    var X = axis === 'h' ? 'x' : 'y', Wd = axis === 'h' ? 'w' : 'h';
+    list.sort(function (a, b) { return (a.r[X] + a.r[Wd] / 2) - (b.r[X] + b.r[Wd] / 2); });
+    var first = list[0].r, last = list[list.length - 1].r;
+    var sum = 0; list.forEach(function (o) { sum += o.r[Wd]; });
+    var gap = ((last[X] + last[Wd]) - first[X] - sum) / (list.length - 1), pos = first[X];
+    S.change(function () {
+      list.forEach(function (o) {
+        var d = pos - o.r[X];
+        moveItem(S.find(o.id), axis === 'h' ? d : 0, axis === 'h' ? 0 : d);
+        pos += o.r[Wd] + gap;
+      });
+    });
+  }
+
+  // Auswahl als Vorlage (Station): Elemente ohne IDs, Lage relativ zur Mitte; Spielfelder bleiben außen vor
+  function selectionTemplate() {
+    var list = selItems().filter(function (it) { return it.type !== 'field' && nodes[it.id]; });
+    if (!list.length) return null;
+    var u = unionRect(list.map(function (it) { return worldRect(nodes[it.id]); }));
+    var cx = round(u.x + u.w / 2), cy = round(u.y + u.h / 2);
+    if (settings().snap) { cx = snapV(cx); cy = snapV(cy); }
+    var items = list.map(function (it) {
+      var c = JSON.parse(JSON.stringify(it));
+      delete c.id; delete c.locked;
+      moveItem(c, -cx, -cy);
+      return c;
+    });
+    return { items: items, w: round(u.w), h: round(u.h) };
+  }
+
+  function insertTemplate(items, at) {
+    if (!items || !items.length) return;
+    var p = maybeSnap(at || viewCenter()), ids = [];
+    var add = items.map(function (o) {
+      var c = JSON.parse(JSON.stringify(o));
+      c.id = S.uid();
+      ids.push(c.id);
+      moveItem(c, p.x, p.y);
+      return c;
+    });
+    if (tool !== 'select') setTool('select');
+    if (settings().lockLines && add.some(function (c) { return c.type !== 'equip'; })) S.setting('lockLines', false);
+    S.change(function (d) { add.forEach(function (c) { d.items.push(c); }); });
+    setSelection(ids);
+  }
+
+  function setMultiMode(v) {
+    multiMode = !!v;
+    stage.container().classList.toggle('multi', multiMode);
+    emit('tool');
+  }
+
+  // ---------------------------------------------------------------- Ausrichthilfen beim Ziehen
+  function buildGuideCache(n) {
+    var obstacles = [], xs = [0, hallL() / 2, hallL()].concat(C.dividers), ys = [0, hallW() / 2, hallW()];
+    Object.keys(nodes).forEach(function (id) {
+      if (id === n.id()) return;
+      var it = S.find(id);
+      if (!it || it.type !== 'equip') return;
+      var r = worldRect(nodes[id]);
+      obstacles.push(r);
+      xs.push(r.x, r.x + r.w / 2, r.x + r.w);
+      ys.push(r.y, r.y + r.h / 2, r.y + r.h);
+    });
+    return { obstacles: obstacles, xs: xs, ys: ys };
+  }
+
+  function fmtM(v) { return (Math.round(v * 100) / 100).toString().replace('.', ',') + ' m'; }
+
+  function dimLabel(x, y, text) {
+    var fs = 11 / scale;
+    var l = new Konva.Label({ x: x, y: y, listening: false });
+    l.add(new Konva.Tag({ fill: '#ffffff', stroke: '#1d4ed8', strokeWidth: 1, strokeScaleEnabled: false, cornerRadius: 3 / scale, pointerDirection: 'none' }));
+    l.add(new Konva.Text({ text: text, fontSize: fs, fontStyle: 'bold', fontFamily: 'system-ui, sans-serif', fill: '#1d4ed8', padding: 2 / scale }));
+    l.offsetX(l.width() / 2); l.offsetY(l.height() / 2);
+    return l;
+  }
+
+  // Einrasten an Kanten/Mitten anderer Geräte und der Halle, Hilfslinien und Abstände anzeigen
+  function guideMove(n) {
+    guideGroup.destroyChildren();
+    if (!guideCache) return;
+    var tol = 7 / scale, r = worldRect(n);
+    function best(edges, targets) {
+      var b = null;
+      edges.forEach(function (e) { targets.forEach(function (t) { var d = t - e; if (Math.abs(d) < tol && (!b || Math.abs(d) < Math.abs(b.d))) b = { d: d, t: t }; }); });
+      return b;
+    }
+    var bx = best([r.x, r.x + r.w / 2, r.x + r.w], guideCache.xs), by = best([r.y, r.y + r.h / 2, r.y + r.h], guideCache.ys);
+    if (bx) n.x(n.x() + bx.d);
+    if (by) n.y(n.y() + by.d);
+    if (bx || by) r = worldRect(n);
+    var gs = { stroke: '#db2777', strokeWidth: 1, strokeScaleEnabled: false, dash: [4 / scale, 3 / scale], listening: false };
+    if (bx) guideGroup.add(new Konva.Line(Object.assign({ points: [bx.t, -C.hall.wall, bx.t, hallW() + C.hall.wall] }, gs)));
+    if (by) guideGroup.add(new Konva.Line(Object.assign({ points: [-C.hall.wall, by.t, hallL() + C.hall.wall, by.t] }, gs)));
+    // Abstände zur nächsten Wand bzw. zum nächsten Gerät in alle vier Richtungen
+    var L = hallL(), W = hallW(), ob = guideCache.obstacles, eps = 0.001;
+    var cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    var dirs = [
+      { d: r.x, a: r.x, b: 0, h: true },
+      { d: L - (r.x + r.w), a: r.x + r.w, b: L, h: true },
+      { d: r.y, a: r.y, b: 0, h: false },
+      { d: W - (r.y + r.h), a: r.y + r.h, b: W, h: false }
+    ];
+    ob.forEach(function (o) {
+      var yOver = o.y < r.y + r.h - eps && o.y + o.h > r.y + eps, xOver = o.x < r.x + r.w - eps && o.x + o.w > r.x + eps;
+      if (yOver && o.x + o.w <= r.x + eps && r.x - (o.x + o.w) < dirs[0].d) { dirs[0].d = r.x - (o.x + o.w); dirs[0].b = o.x + o.w; }
+      if (yOver && o.x >= r.x + r.w - eps && o.x - (r.x + r.w) < dirs[1].d) { dirs[1].d = o.x - (r.x + r.w); dirs[1].b = o.x; }
+      if (xOver && o.y + o.h <= r.y + eps && r.y - (o.y + o.h) < dirs[2].d) { dirs[2].d = r.y - (o.y + o.h); dirs[2].b = o.y + o.h; }
+      if (xOver && o.y >= r.y + r.h - eps && o.y - (r.y + r.h) < dirs[3].d) { dirs[3].d = o.y - (r.y + r.h); dirs[3].b = o.y; }
+    });
+    var ds = { stroke: '#1d4ed8', strokeWidth: 1, strokeScaleEnabled: false, listening: false };
+    dirs.forEach(function (k) {
+      if (!(k.d > 0.02) || k.d > Math.max(L, W)) return;
+      var pts = k.h ? [k.a, cy, k.b, cy] : [cx, k.a, cx, k.b];
+      guideGroup.add(new Konva.Arrow(Object.assign({ points: pts, pointerAtBeginning: true, pointerLength: 5 / scale, pointerWidth: 5 / scale, fill: '#1d4ed8' }, ds)));
+      guideGroup.add(dimLabel(k.h ? (k.a + k.b) / 2 : cx, k.h ? cy : (k.a + k.b) / 2, fmtM(k.d)));
+    });
+  }
+  function clearGuides() { guideCache = null; if (guideGroup) guideGroup.destroyChildren(); }
 
   function rotationSnaps(it) {
     if (it.type === 'field') return [0, 90, 180, 270];
@@ -410,6 +635,7 @@
   function applyTransformer() {
     if (!tr) return;
     handlesGroup.destroyChildren();
+    if (isMulti()) { tr.nodes([]); drawMultiMarks(); handlesGroup.moveToTop(); stage.batchDraw(); return; }
     var it = selectedId ? S.find(selectedId) : null, n = selectedId ? nodes[selectedId] : null;
     if (!it || !n) { tr.nodes([]); stage.batchDraw(); return; }
     if (it.type === 'line') {
@@ -498,16 +724,42 @@
     return n || null;
   }
 
+  function isFieldNode(n) { var it = n && n !== 'ui' ? S.find(n.id()) : null; return !!it && it.type === 'field'; }
+
   function bindKonvaEvents() {
     stage.on('pointerdown', function (e) {
+      pendingSingle = null;
       if (tool !== 'select' || spaceDown) return;
       var n = itemNodeOf(e.target);
-      if (n && n !== 'ui') select(n.id());
+      if (!n || n === 'ui') return;
+      var ev = e.evt || {};
+      if (ev.shiftKey || ev.ctrlKey || ev.metaKey || multiMode) {
+        // Spielfelder liegen überall – dort beginnt stattdessen der Auswahlrahmen
+        if (!isFieldNode(n)) toggleSelect(n.id());
+        return;
+      }
+      // Antippen eines Elements der Mehrfachauswahl: erst beim Loslassen ohne Ziehen einzeln auswählen
+      if (isMulti() && multi.indexOf(n.id()) >= 0) { pendingSingle = n.id(); return; }
+      select(n.id());
     });
 
     contentLayer.on('dragstart', function (e) {
       var n = e.target;
-      if (n.hasName('item')) { draggingNode = n; if (n.id() !== selectedId) select(n.id()); }
+      if (!n.hasName('item')) return;
+      draggingNode = n;
+      pendingSingle = null;
+      if (isMulti() && multi.indexOf(n.id()) >= 0) {
+        groupDrag = { lead: n, x: n.x(), y: n.y(), others: [] };
+        multi.forEach(function (id) {
+          var o = nodes[id], it = S.find(id);
+          if (!o || o === n || !it || it.locked) return;
+          groupDrag.others.push({ n: o, it: it, x: o.x(), y: o.y() });
+        });
+        return;
+      }
+      if (n.id() !== selectedId) select(n.id());
+      var it0 = S.find(n.id());
+      if (it0 && it0.type !== 'line') guideCache = buildGuideCache(n);
     });
 
     contentLayer.on('dragmove', function (e) {
@@ -522,15 +774,37 @@
           n.x(snapV(n.x())); n.y(snapV(n.y()));
         }
       }
+      if (guideCache && !groupDrag) guideMove(n);
       if (it.type === 'equip') placeLabel(labelsGroup.findOne('#lbl_' + it.id), n.x(), n.y(), it.w, it.h, n.rotation());
       if (it.type === 'line') positionHandles();
+      if (groupDrag && groupDrag.lead === n) {
+        var dx = n.x() - groupDrag.x, dy = n.y() - groupDrag.y;
+        groupDrag.others.forEach(function (o) {
+          o.n.position({ x: o.x + dx, y: o.y + dy });
+          if (o.it.type === 'equip') placeLabel(labelsGroup.findOne('#lbl_' + o.it.id), o.n.x(), o.n.y(), o.it.w, o.it.h, o.n.rotation());
+        });
+        drawMultiMarks();
+      }
     });
 
     contentLayer.on('dragend', function (e) {
       var n = e.target;
       if (!n.hasName('item')) return;
       draggingNode = null;
+      clearGuides();
       var id = n.id();
+      if (groupDrag && groupDrag.lead === n) {
+        var g = groupDrag, gdx = n.x() - g.x, gdy = n.y() - g.y;
+        groupDrag = null;
+        if (Math.abs(gdx) + Math.abs(gdy) < 1e-6) return;
+        S.change(function () {
+          [id].concat(g.others.map(function (o) { return o.it.id; })).forEach(function (x) {
+            var it = S.find(x);
+            if (it) moveItem(it, gdx, gdy);
+          });
+        });
+        return;
+      }
       S.change(function () {
         var it = S.find(id);
         if (!it) return;
@@ -572,7 +846,36 @@
   // ---------------------------------------------------------------- Zeiger: Verschieben, Pinch, Zeichnen
   function bindPointer(el) {
     var pointers = new Map();
-    var pan = null, pinch = null;
+    var pan = null, pinch = null, band = null;
+
+    function drawBand() {
+      guideGroup.destroyChildren();
+      var a = band.a, b = band.b;
+      guideGroup.add(new Konva.Rect({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y),
+        fill: 'rgba(29,78,216,0.08)', stroke: '#1d4ed8', strokeWidth: 1, strokeScaleEnabled: false, dash: [4 / scale, 3 / scale], listening: false }));
+      stage.batchDraw();
+    }
+    function releaseBandField() {
+      if (!band || !band.field) return;
+      var it = S.find(band.field.id());
+      band.field.draggable(!!it && !it.locked);
+    }
+    function finishBand() {
+      releaseBandField();
+      var a = band.a, b = band.b, add = band.add;
+      var x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+      guideGroup.destroyChildren();
+      band = null;
+      if ((x1 - x0) * scale < 5 && (y1 - y0) * scale < 5) { if (!add || multiMode) select(null); else stage.batchDraw(); return; }
+      var lock = settings().lockLines, hits = [];
+      Object.keys(nodes).forEach(function (id) {
+        var it = S.find(id);
+        if (!it || (lock && it.type !== 'equip')) return;
+        var r = worldRect(nodes[id]);
+        if (r.x >= x0 && r.y >= y0 && r.x + r.w <= x1 && r.y + r.h <= y1) hits.push(id);
+      });
+      setSelection(add ? selIds().concat(hits) : hits);
+    }
 
     function local(e) { var r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
     function two() {
@@ -588,6 +891,7 @@
         if (draggingNode) { try { draggingNode.stopDrag(); } catch (x) { /* */ } }
         if (tr.isTransforming()) tr.stopTransform();
         cancelDraft();
+        if (band) { releaseBandField(); band = null; guideGroup.destroyChildren(); }
         pan = null;
         var t = two();
         pinch = { d: t.d, c: t.c, scale: scale, world: toWorld(t.c) };
@@ -596,6 +900,14 @@
       if (pointers.size > 2) return;
       stage.setPointersPositions(e);
       var hit = stage.getIntersection(p);
+      var hitNode = hit ? itemNodeOf(hit) : null, onField = isFieldNode(hitNode);
+      if (e.button === 0 && tool === 'select' && (!hit || onField) && !spaceDown && (e.shiftKey || e.ctrlKey || e.metaKey || multiMode)) {
+        var w0 = toWorld(p);
+        if (onField) hitNode.draggable(false);   // Feld nicht mitziehen
+        band = { a: w0, b: w0, id: e.pointerId, add: true, field: onField ? hitNode : null };
+        drawBand();
+        return;
+      }
       if (e.button === 1 || spaceDown || (e.button === 0 && tool === 'select' && !hit)) {
         if (e.button === 1) e.preventDefault();
         pan = { x: p.x, y: p.y, sx: stage.x(), sy: stage.y(), moved: false, id: e.pointerId };
@@ -617,6 +929,7 @@
         afterView();
         return;
       }
+      if (band && e.pointerId === band.id) { band.b = toWorld(p); drawBand(); return; }
       if (pan && e.pointerId === pan.id) {
         var dx = p.x - pan.x, dy = p.y - pan.y;
         if (Math.abs(dx) + Math.abs(dy) > 4) pan.moved = true;
@@ -631,6 +944,12 @@
       var p = local(e);
       var had = pointers.has(e.pointerId);
       pointers.delete(e.pointerId);
+      if (pendingSingle) { var ps = pendingSingle; pendingSingle = null; if (e.type === 'pointerup' && !groupDrag) select(ps); }
+      if (band && e.pointerId === band.id) {
+        if (e.type === 'pointerup') { band.b = toWorld(p); finishBand(); }
+        else { releaseBandField(); band = null; guideGroup.destroyChildren(); stage.batchDraw(); }
+        return;
+      }
       if (pinch) {
         if (pointers.size === 0) pinch = null;
         return;
@@ -734,6 +1053,17 @@
   function selected() { return selectedId ? S.find(selectedId) : null; }
 
   function update(patch, id) {
+    if (!id && isMulti()) {
+      var ids = multi.slice();
+      S.change(function () {
+        ids.forEach(function (x) {
+          var it = S.find(x);
+          if (!it) return;
+          Object.keys(patch).forEach(function (k) { if (patch[k] === undefined) delete it[k]; else it[k] = patch[k]; });
+        });
+      });
+      return;
+    }
     id = id || selectedId;
     if (!id) return;
     S.change(function () {
@@ -768,6 +1098,16 @@
   }
 
   function removeSelected() {
+    if (isMulti()) {
+      var del = {};
+      freeItems().forEach(function (x) { del[x.id] = true; });
+      if (!Object.keys(del).length) return;
+      var keep = multi.filter(function (id) { return !del[id]; });
+      multi = []; selectedId = null;
+      S.change(function (d) { d.items = d.items.filter(function (x) { return !del[x.id]; }); });
+      setSelection(keep);
+      return;
+    }
     var it = selected();
     if (!it || it.locked) return;
     var id = it.id;
@@ -777,6 +1117,18 @@
   }
 
   function duplicateSelected() {
+    if (isMulti()) {
+      var copies = selItems().map(function (x) {
+        var c = JSON.parse(JSON.stringify(x));
+        c.id = S.uid();
+        delete c.locked;
+        moveItem(c, 1, 1);
+        return c;
+      });
+      S.change(function (d) { copies.forEach(function (c) { d.items.push(c); }); });
+      setSelection(copies.map(function (c) { return c.id; }));
+      return;
+    }
     var it = selected();
     if (!it) return;
     var c = JSON.parse(JSON.stringify(it));
@@ -788,6 +1140,13 @@
   }
 
   function rotateSelected(deg) {
+    if (isMulti()) {
+      var list = freeItems().filter(function (x) { return nodes[x.id]; });
+      if (!list.length) return;
+      var u = unionRect(list.map(function (x) { return worldRect(nodes[x.id]); })), cx = u.x + u.w / 2, cy = u.y + u.h / 2;
+      S.change(function () { list.forEach(function (x) { rotateItemAround(S.find(x.id), cx, cy, deg); }); });
+      return;
+    }
     var it = selected();
     if (!it || it.locked) return;
     if (it.type === 'circle') return;
@@ -804,6 +1163,11 @@
   }
 
   function nudge(dx, dy) {
+    if (isMulti()) {
+      var ids = freeItems().map(function (x) { return x.id; });
+      if (ids.length) S.change(function () { ids.forEach(function (x) { moveItem(S.find(x), dx, dy); }); });
+      return;
+    }
     var it = selected();
     if (!it || it.locked) return;
     S.change(function () {
@@ -824,6 +1188,11 @@
   }
 
   function toggleLock() {
+    if (isMulti()) {
+      var lockAll = selItems().some(function (x) { return !x.locked; });
+      update({ locked: lockAll ? true : undefined });
+      return;
+    }
     var it = selected();
     if (!it) return;
     update({ locked: it.locked ? undefined : true });
@@ -935,7 +1304,7 @@
     var keep = { scale: scale, x: stage.x(), y: stage.y() };
     var sel = selectedId;
     // Abgedunkelte Nachbarbereiche bleiben sichtbar, wenn das Format über den Hallenbereich hinausreicht
-    tr.nodes([]); handlesGroup.visible(false); draftGroup.visible(false); dimGroup.visible(opts.area !== 'view' && !!opts.ratio);
+    tr.nodes([]); handlesGroup.visible(false); draftGroup.visible(false); guideGroup.visible(false); dimGroup.visible(opts.area !== 'view' && !!opts.ratio);
     var extra = null;
     if (c.title) {
       extra = new Konva.Group();
@@ -953,7 +1322,7 @@
     } finally {
       bg.destroy();
       if (extra) extra.destroy();
-      handlesGroup.visible(true); draftGroup.visible(true); dimGroup.visible(true);
+      handlesGroup.visible(true); draftGroup.visible(true); dimGroup.visible(true); guideGroup.visible(true);
       scale = keep.scale;
       stage.scale({ x: scale, y: scale });
       stage.position({ x: keep.x, y: keep.y });
@@ -991,6 +1360,17 @@
     select: select,
     selected: selected,
     selectedId: function () { return selectedId; },
+    selection: selItems,
+    isMulti: isMulti,
+    setSelection: setSelection,
+    toggleSelect: toggleSelect,
+    selectAll: selectAll,
+    alignSelected: alignSelected,
+    distributeSelected: distributeSelected,
+    selectionTemplate: selectionTemplate,
+    insertTemplate: insertTemplate,
+    setMultiMode: setMultiMode,
+    multiMode: function () { return multiMode; },
     tool: function () { return tool; },
     setTool: setTool,
     cancelDraft: cancelDraft,

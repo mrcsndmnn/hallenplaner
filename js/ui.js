@@ -45,6 +45,56 @@
     return icons2d;
   }
 
+  // ---------------------------------------------------------------- Eigene Stationen (Vorlagen)
+  var TPL_KEY = 'hallenplaner.templates';
+  function loadTemplates() {
+    try { var a = JSON.parse(localStorage.getItem(TPL_KEY) || '[]'); return Array.isArray(a) ? a.filter(function (t) { return t && t.items && t.items.length; }) : []; }
+    catch (e) { return []; }
+  }
+  function saveTemplates(a) {
+    try { localStorage.setItem(TPL_KEY, JSON.stringify(a)); return true; } catch (e) { return false; }
+  }
+  // Kleine SVG-Vorschau der Station
+  function tplPreview(t) {
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    function pt(x, y) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    function corners(it, w, h) {
+      var a = (it.rotation || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (k) { var dx = k[0] * w / 2, dy = k[1] * h / 2; pt(it.x + dx * c - dy * s, it.y + dx * s + dy * c); });
+    }
+    t.items.forEach(function (it) {
+      if (it.type === 'equip' || it.type === 'rect') corners(it, it.w, it.h);
+      else if (it.type === 'line') { pt(it.x1, it.y1); pt(it.x2, it.y2); }
+      else if (it.type === 'circle' || it.type === 'arc') { pt(it.x - it.r, it.y - it.r); pt(it.x + it.r, it.y + it.r); }
+    });
+    if (!isFinite(x0)) return '';
+    var size = Math.max(x1 - x0, y1 - y0, 0.5), pad = size * 0.08, sw = Math.max(size * 0.012, 0.03);
+    var vb = [x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad].map(function (v) { return Math.round(v * 1000) / 1000; }).join(' ');
+    var out = '';
+    t.items.forEach(function (it) {
+      var col = esc(it.color || '#555555'), tf = 'translate(' + it.x + ' ' + it.y + ') rotate(' + (it.rotation || 0) + ')';
+      if (it.type === 'equip') {
+        var def = HP.equipment.get(it.kind) || {};
+        if (def.round) out += '<ellipse cx="' + it.x + '" cy="' + it.y + '" rx="' + it.w / 2 + '" ry="' + it.h / 2 + '" fill="' + col + '" stroke="#374151" stroke-width="' + sw / 2 + '"/>';
+        else out += '<rect x="' + (-it.w / 2) + '" y="' + (-it.h / 2) + '" width="' + it.w + '" height="' + it.h + '" rx="' + Math.min(it.w, it.h) * 0.1 + '" transform="' + tf + '" fill="' + col + '" stroke="#374151" stroke-width="' + sw / 2 + '"/>';
+      } else if (it.type === 'rect') {
+        out += '<rect x="' + (-it.w / 2) + '" y="' + (-it.h / 2) + '" width="' + it.w + '" height="' + it.h + '" transform="' + tf + '" fill="' + (it.fill ? col : 'none') + '" fill-opacity="0.22" stroke="' + col + '" stroke-width="' + Math.max(it.width || 0.05, sw) + '"/>';
+      } else if (it.type === 'circle') {
+        out += '<circle cx="' + it.x + '" cy="' + it.y + '" r="' + it.r + '" fill="' + (it.fill ? col : 'none') + '" fill-opacity="0.22" stroke="' + col + '" stroke-width="' + Math.max(it.width || 0.05, sw) + '"/>';
+      } else if (it.type === 'line') {
+        var lw = Math.max(it.width || 0.05, sw);
+        out += '<line x1="' + it.x1 + '" y1="' + it.y1 + '" x2="' + it.x2 + '" y2="' + it.y2 + '" stroke="' + col + '" stroke-width="' + lw + '" stroke-linecap="round"' + (it.dash ? ' stroke-dasharray="' + lw * 3 + ' ' + lw * 3 + '"' : '') + '/>';
+        var heads = it.arrow === 'both' ? [[it.x1, it.y1, it.x2, it.y2], [it.x2, it.y2, it.x1, it.y1]] : it.arrow ? [[it.x1, it.y1, it.x2, it.y2]] : [];
+        heads.forEach(function (q) {
+          var dx = q[2] - q[0], dy = q[3] - q[1], l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, al = Math.max(0.35, lw * 7);
+          out += '<polygon points="' + [q[2], q[3], q[2] - ux * al - uy * al * 0.4, q[3] - uy * al + ux * al * 0.4, q[2] - ux * al + uy * al * 0.4, q[3] - uy * al - ux * al * 0.4].join(' ') + '" fill="' + col + '"/>';
+        });
+      }
+    });
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + vb + '" width="144" height="100" preserveAspectRatio="xMidYMid meet">' + out + '</svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
   function buildPalette() {
     icons2d = icons2d || Object.assign({}, icons);
     var cur = currentIcons();
@@ -62,7 +112,27 @@
       });
       html += '</div>';
     });
+    var tpls = loadTemplates();
+    html += '<h2>Eigene Stationen</h2>';
+    if (!tpls.length) {
+      html += '<p class="tpl-empty">Mehrere Geräte auswählen (Schalter „Mehrfach“, Umschalt + Klick oder Rahmen ziehen) und in den Eigenschaften „Als Vorlage speichern“. Die Vorlage erscheint dann hier.</p>';
+    } else {
+      html += '<div class="equip-grid">';
+      tpls.forEach(function (t) {
+        html += '<div class="tpl-wrap"><button class="equip tpl" data-tpl="' + esc(t.id) + '" title="Station „' + esc(t.name) + '“ einfügen"><img src="' + tplPreview(t) + '" alt=""><span>' + esc(t.name) + '</span><small>' + t.items.length + ' Teile</small></button>' +
+          '<button class="tpl-del" data-del="' + esc(t.id) + '" title="Vorlage löschen" aria-label="Vorlage „' + esc(t.name) + '“ löschen">×</button></div>';
+      });
+      html += '</div>';
+    }
     $('#equip-palette').innerHTML = html;
+    Array.prototype.forEach.call(document.querySelectorAll('.tpl-del'), function (b) {
+      b.addEventListener('click', function () {
+        var list = loadTemplates(), t = list.filter(function (x) { return x.id === b.dataset.del; })[0];
+        if (!t || !window.confirm('Vorlage „' + t.name + '“ löschen?')) return;
+        saveTemplates(list.filter(function (x) { return x !== t; }));
+        buildPalette();
+      });
+    });
     $('#icon-style').addEventListener('click', function (e) {
       var b = e.target.closest('button');
       if (!b || b.disabled || b.dataset.style === iconStyle) return;
@@ -86,25 +156,30 @@
         if (!dragging && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
           dragging = true;
           try { btn.setPointerCapture(e.pointerId); } catch (x) { /* */ }
-          gimg.src = icons[btn.dataset.kind];
+          gimg.src = btn.querySelector('img').src;
           ghost.hidden = false;
         }
         if (dragging) { ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px'; }
       });
+      function insert(at) {
+        if (btn.dataset.tpl) {
+          var t = loadTemplates().filter(function (x) { return x.id === btn.dataset.tpl; })[0];
+          if (t) E.insertTemplate(t.items, at);
+        } else E.insertEquipment(btn.dataset.kind, at);
+      }
       function end(e) {
         if (!start || e.pointerId !== start.id) return;
-        var kind = btn.dataset.kind;
         if (dragging) {
           ghost.hidden = true;
-          if (e.type === 'pointerup' && E.isOverStage(e.clientX, e.clientY)) E.insertEquipment(kind, E.toWorld(e.clientX, e.clientY));
+          if (e.type === 'pointerup' && E.isOverStage(e.clientX, e.clientY)) insert(E.toWorld(e.clientX, e.clientY));
         } else if (e.type === 'pointerup') {
-          E.insertEquipment(kind);
+          insert();
         }
         start = null; dragging = false;
       }
       btn.addEventListener('pointerup', end);
       btn.addEventListener('pointercancel', end);
-      btn.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); E.insertEquipment(btn.dataset.kind); } });
+      btn.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); insert(); } });
     });
   }
 
@@ -134,9 +209,52 @@
 
   var TYPE_NAMES = { line: 'Linie', rect: 'Rechteck', circle: 'Kreis', arc: 'Bogen' };
 
+  function buildMultiProps(p, list) {
+    var counts = {}, order = ['Geräte', 'Spielfelder', 'Linien', 'Pfeile', 'Formen'];
+    list.forEach(function (x) {
+      var k = x.type === 'equip' ? 'Geräte' : x.type === 'field' ? 'Spielfelder' : x.type === 'line' ? (x.arrow ? 'Pfeile' : 'Linien') : 'Formen';
+      counts[k] = (counts[k] || 0) + 1;
+    });
+    var free = list.filter(function (x) { return !x.locked; }).length, locked = list.length - free;
+    var summary = order.filter(function (k) { return counts[k]; }).map(function (k) { return counts[k] + ' ' + k; }).join(' · ');
+    if (locked) summary += ' · davon ' + locked + ' gesperrt 🔒';
+    var cols = list.map(function (x) { return String(x.color || '').toLowerCase(); }), same = cols.every(function (c) { return c === cols[0]; });
+    var dis = free < 2 ? ' disabled' : '', dis3 = free < 3 ? ' disabled' : '', dis1 = free < 1 ? ' disabled' : '';
+    var h = '<div class="item-name">' + list.length + ' Elemente ausgewählt</div><p class="hint">' + esc(summary) + '</p>';
+    h += '<h2>Farbe (alle)</h2>' + swatches(same ? cols[0] : '', 'color');
+    h += '<h2>Ausrichten</h2><div class="align-grid">' +
+      '<button class="act" data-align="left"' + dis + ' title="Linke Kanten bündig">⇤ Links</button>' +
+      '<button class="act" data-align="hcenter"' + dis + ' title="Waagrecht mittig">↔ Mitte</button>' +
+      '<button class="act" data-align="right"' + dis + ' title="Rechte Kanten bündig">Rechts ⇥</button>' +
+      '<button class="act" data-align="top"' + dis + ' title="Obere Kanten bündig">⤒ Oben</button>' +
+      '<button class="act" data-align="vmiddle"' + dis + ' title="Senkrecht mittig">↕ Mitte</button>' +
+      '<button class="act" data-align="bottom"' + dis + ' title="Untere Kanten bündig">⤓ Unten</button></div>' +
+      '<div class="align-grid two"><button class="act" data-dist="h"' + dis3 + ' title="Gleiche Abstände von links nach rechts (ab 3 Elementen)">⇹ Waagrecht verteilen</button>' +
+      '<button class="act" data-dist="v"' + dis3 + ' title="Gleiche Abstände von oben nach unten (ab 3 Elementen)">⇳ Senkrecht verteilen</button></div>';
+    h += '<h2>Gemeinsam</h2><div class="actions">' +
+      '<button class="act" data-act="rotL15"' + dis1 + '>⟲ 15° drehen</button>' +
+      '<button class="act" data-act="rotR15"' + dis1 + '>⟳ 15° drehen</button>' +
+      '<button class="act" data-act="rotate"' + dis1 + '>⟳ 90° drehen</button>' +
+      '<button class="act" data-act="duplicate">⧉ Duplizieren</button>' +
+      '<button class="act" data-act="lock">' + (free ? '🔒 Sperren' : '🔓 Entsperren') + '</button>' +
+      '<button class="act" data-act="deselect">✕ Auswahl aufheben</button>' +
+      '<button class="act danger wide" data-act="delete"' + dis1 + '>🗑 Löschen</button></div>';
+    var n = loadTemplates().length + 1;
+    h += '<h2>Als Station speichern</h2><label class="field-row">Name der Vorlage<input type="text" id="tpl-name" maxlength="40" value="Station ' + n + '"></label>' +
+      '<button class="act wide" data-act="saveTpl" style="width:100%">★ Als Vorlage speichern</button><p class="hint" id="tpl-msg"></p>';
+    h += '<p class="hint">Gemeinsam verschieben: eines der markierten Elemente ziehen. Pfeiltasten verschieben alle. Element ohne Ziehen antippen = nur dieses auswählen.</p>';
+    p.innerHTML = h;
+  }
+
   function buildProps() {
     var p = $('#props'), it = E.selected(), h = '';
     var focusKey = document.activeElement && p.contains(document.activeElement) ? document.activeElement.getAttribute('data-key') : null;
+    if (E.isMulti()) {
+      if (document.activeElement && document.activeElement.id === 'tpl-name') return;
+      buildMultiProps(p, E.selection());
+      restoreFocus(focusKey);
+      return;
+    }
     if (!it) {
       var ds = E.drawStyle;
       h += '<h2>Eigenschaften</h2><p class="hint">Nichts ausgewählt. Linie, Gerät oder Feld antippen, um es zu bearbeiten.</p>';
@@ -144,7 +262,9 @@
         '<div class="row2" style="margin-top:8px"><label class="field-row">Linienbreite (cm)<input type="number" data-key="draw-width" min="1" max="100" step="1" value="' + Math.round(ds.width * 100) + '"></label>' +
         '<div class="field-row">Strichart<div class="seg"><button data-drawdash="0" aria-pressed="' + !ds.dash + '">───</button><button data-drawdash="1" aria-pressed="' + !!ds.dash + '">- - -</button></div></div></div>';
       h += '<h2>Bedienung</h2><p class="hint">Ansicht verschieben: freie Fläche ziehen, Leertaste + Ziehen oder mittlere Maustaste. Zwei Finger am Tablet.<br>' +
-        'Zoomen: Mausrad oder Zwei-Finger-Pinch.<br>Feinverschieben: Pfeiltasten (mit Umschalt 1 m).<br>Alt beim Drehen: ohne 15°-Raster.</p>';
+        'Zoomen: Mausrad oder Zwei-Finger-Pinch.<br>Feinverschieben: Pfeiltasten (mit Umschalt 1 m).<br>Alt beim Drehen: ohne 15°-Raster.<br>' +
+        'Mehrere auswählen: Schalter „Mehrfach“ oder Umschalt + Klick, Umschalt + Ziehen auf freier Fläche = Rahmen, Strg+A = alle Geräte.<br>' +
+        'Beim Ziehen eines Geräts erscheinen Hilfslinien (rosa) und die Abstände zu Wänden und Nachbargeräten.</p>';
       p.innerHTML = h;
       restoreFocus(focusKey);
       return;
@@ -242,7 +362,7 @@
   function onPropsInput(e) {
     var el = e.target, key = el.getAttribute('data-key');
     if (!key) return;
-    var it = E.selected();
+    var it = E.selected() || (E.isMulti() ? {} : null);
     if (key === 'draw-width') { var dw = num(el.value); if (dw) E.drawStyle.width = Math.max(0.01, dw / 100); return; }
     if (key === 'draw-color') { E.drawStyle.color = el.value; buildProps(); return; }
     if (!it) return;
@@ -274,7 +394,23 @@
       if (b.dataset.fill !== undefined) { E.update({ fill: b.dataset.fill === '1' ? true : undefined }); return; }
       if (b.dataset.arrow !== undefined) { E.update({ arrow: b.dataset.arrow || undefined }); return; }
       if (b.dataset.drawdash !== undefined) { E.drawStyle.dash = b.dataset.drawdash === '1'; buildProps(); return; }
+      if (b.dataset.align) { E.alignSelected(b.dataset.align); return; }
+      if (b.dataset.dist) { E.distributeSelected(b.dataset.dist); return; }
       var a = b.dataset.act;
+      if (a === 'rotL15') { E.rotateSelected(-15); return; }
+      if (a === 'rotR15') { E.rotateSelected(15); return; }
+      if (a === 'deselect') { E.select(null); return; }
+      if (a === 'saveTpl') {
+        var tpl = E.selectionTemplate(), msg = document.getElementById('tpl-msg');
+        if (!tpl) { msg.textContent = 'Spielfelder lassen sich nicht als Vorlage speichern.'; return; }
+        var nm = ($('#tpl-name').value || '').trim() || 'Station';
+        var list = loadTemplates();
+        list.push({ id: 't' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), name: nm, items: tpl.items });
+        if (!saveTemplates(list)) { msg.textContent = 'Speichern nicht möglich (Browser-Speicher voll oder gesperrt).'; return; }
+        buildPalette();
+        msg.textContent = '„' + nm + '“ gespeichert – zu finden in der Palette unter „Eigene Stationen“.';
+        return;
+      }
       if (a === 'rotate') E.rotateSelected(90);
       else if (a === 'duplicate') E.duplicateSelected();
       else if (a === 'front') E.order('front');
@@ -300,13 +436,14 @@
 
   // ---------------------------------------------------------------- Werkzeugleiste
   function refreshToolbar() {
-    var st = S.doc.settings, it = E.selected();
+    var st = S.doc.settings, sel = E.selection(), free = sel.filter(function (x) { return !x.locked; });
     $('#btn-undo').disabled = !S.canUndo();
     $('#btn-redo').disabled = !S.canRedo();
-    $('#btn-dup').disabled = !it;
-    $('#btn-del').disabled = !it || !!it.locked;
+    $('#btn-dup').disabled = !sel.length;
+    $('#btn-del').disabled = !free.length;
     $('#btn-clear').disabled = !equipIn(currentRegion()).some(function (x) { return !x.locked; });
-    $('#btn-rot').disabled = !it || !!it.locked || it.type === 'circle';
+    $('#btn-rot').disabled = !free.length || (sel.length === 1 && sel[0].type === 'circle');
+    $('#tg-multi').setAttribute('aria-pressed', E.multiMode());
     $('#tg-grid').setAttribute('aria-pressed', !!st.grid);
     $('#tg-snap').setAttribute('aria-pressed', !!st.snap);
     $('#tg-rot').setAttribute('aria-pressed', !!st.rotationSnap);
@@ -318,7 +455,10 @@
     if (S.hallType() === 'dreifach' && st.region && st.region !== 'all') badge += ' · Ansicht: Hallendrittel ' + st.region + ' (15 × 27 m)';
     $('#hall-badge').textContent = badge;
     var hint = $('#tool-hint'), t = E.tool();
-    if (t === 'select') { hint.hidden = true; }
+    if (t === 'select') {
+      hint.hidden = !E.multiMode();
+      if (E.multiMode()) hint.textContent = 'Mehrfachauswahl: Elemente antippen zum Hinzufügen/Entfernen · auf freier Fläche einen Rahmen ziehen';
+    }
     else {
       hint.hidden = false;
       hint.textContent = t === 'line' ? 'Linie: Startpunkt und Endpunkt antippen (oder ziehen) · Esc bricht ab'
@@ -928,6 +1068,7 @@
     $('#btn-dup').addEventListener('click', function () { E.duplicateSelected(); });
     $('#btn-rot').addEventListener('click', function () { E.rotateSelected(90); });
     $('#btn-del').addEventListener('click', function () { E.removeSelected(); });
+    $('#tg-multi').addEventListener('click', function () { E.setMultiMode(!E.multiMode()); });
     $('#tg-grid').addEventListener('click', function () { S.setting('grid', !S.doc.settings.grid); });
     $('#tg-snap').addEventListener('click', function () { S.setting('snap', !S.doc.settings.snap); });
     $('#tg-rot').addEventListener('click', function () { S.setting('rotationSnap', !S.doc.settings.rotationSnap); });
@@ -969,12 +1110,13 @@
       if (mod && (k === 'z' || k === 'Z')) { e.preventDefault(); if (e.shiftKey) S.redo(); else S.undo(); return; }
       if (mod && (k === 'y' || k === 'Y')) { e.preventDefault(); S.redo(); return; }
       if (mod && (k === 'd' || k === 'D')) { e.preventDefault(); E.duplicateSelected(); return; }
+      if (mod && (k === 'a' || k === 'A')) { e.preventDefault(); if (!is3D()) E.selectAll(); return; }
       if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); E.removeSelected(); return; }
       if (k === 'Escape') { E.cancelDraft(); E.setTool('select'); E.select(null); return; }
       if (!mod && !e.altKey && (k === 'f' || k === 'F') && !$('#btn-fs').hidden) { e.preventDefault(); toggleFullscreen(); return; }
       if (k === ' ') { e.preventDefault(); if (!e.repeat) E.setSpace(true); return; }
       if (k === 'Alt') { e.preventDefault(); E.setNoRotationSnap(true); return; }
-      if (k.indexOf('Arrow') === 0 && E.selected()) {
+      if (k.indexOf('Arrow') === 0 && E.selection().length) {
         e.preventDefault();
         var d = e.shiftKey ? 1 : 0.1;
         E.nudge(k === 'ArrowLeft' ? -d : k === 'ArrowRight' ? d : 0, k === 'ArrowUp' ? -d : k === 'ArrowDown' ? d : 0);

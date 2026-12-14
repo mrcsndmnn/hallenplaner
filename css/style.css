@@ -96,7 +96,17 @@ button, input, select { font: inherit; color: inherit; }
 
 #stage-wrap { flex: 1; min-width: 0; position: relative; background: #dfe3e8; }
 #stage { position: absolute; inset: 0; touch-action: none; cursor: default; }
-#stage.drawing { cursor: crosshair; }
+#stage.drawing, #stage.multi { cursor: crosshair; }
+.tpl-wrap { position: relative; }
+.tpl-wrap .equip { width: 100%; }
+.tpl-del {
+  position: absolute; top: 3px; right: 3px; width: 26px; height: 26px; border-radius: 13px; border: 1px solid var(--line);
+  background: #fff; color: var(--danger); font-size: 15px; line-height: 1; padding: 0; cursor: pointer;
+}
+.tpl-empty { font-size: 12px; color: var(--muted); margin: 4px 0 0; }
+.align-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; margin-top: 6px; }
+.align-grid.two { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.align-grid .act { font-size: 13px; padding-left: 4px; padding-right: 4px; }
 #stage.space, #stage.panning { cursor: grabbing; }
 
 #scalebar {

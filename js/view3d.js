@@ -513,13 +513,17 @@
   }
 
   function updateSelection() {
-    if (selBox) { scene.remove(selBox); selBox.geometry.dispose(); selBox = null; }
-    var id = HP.editor.selectedId();
-    if (!id || !equipGroup) return;
-    var g = null;
-    equipGroup.children.forEach(function (c) { if (c.userData.id === id) g = c; });
-    if (!g) return;
-    selBox = new T.BoxHelper(g, '#1d4ed8');
+    if (selBox) {
+      scene.remove(selBox);
+      selBox.children.forEach(function (b) { b.geometry.dispose(); });
+      selBox = null;
+      needsRender = true;
+    }
+    var ids = (HP.editor.selection ? HP.editor.selection() : []).map(function (it) { return it.id; });
+    if (!ids.length || !equipGroup) return;
+    selBox = new T.Group();
+    equipGroup.children.forEach(function (c) { if (ids.indexOf(c.userData.id) >= 0) selBox.add(new T.BoxHelper(c, '#1d4ed8')); });
+    if (!selBox.children.length) { selBox = null; return; }
     scene.add(selBox);
     needsRender = true;
   }
@@ -712,7 +716,7 @@
     requestAnimationFrame(loop);
     if (!visible) return;
     if (dirty) rebuild();
-    if (selBox) selBox.update();
+    if (selBox) selBox.children.forEach(function (b) { b.update(); });
     if (!needsRender) return;
     needsRender = false;
     renderer.render(scene, camera);
