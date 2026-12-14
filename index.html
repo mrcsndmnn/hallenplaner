@@ -15,16 +15,16 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Hallenplaner">
 <meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
-<meta name="hallenplaner-version" content="2026.12.14-11">
+<meta name="hallenplaner-version" content="2026.12.14-12">
 <!-- Icons (Tab, Lesezeichen, Home-Bildschirm) -->
-<link rel="icon" href="favicon.svg?v=2026.12.14-11" type="image/svg+xml">
-<link rel="icon" href="icons/favicon-32.png?v=2026.12.14-11" type="image/png" sizes="32x32">
-<link rel="icon" href="icons/favicon-16.png?v=2026.12.14-11" type="image/png" sizes="16x16">
-<link rel="alternate icon" href="favicon.ico?v=2026.12.14-11" sizes="16x16 32x32 48x48">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2026.12.14-11" sizes="180x180">
-<link rel="manifest" href="manifest.webmanifest?v=2026.12.14-11">
+<link rel="icon" href="favicon.svg?v=2026.12.14-12" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png?v=2026.12.14-12" type="image/png" sizes="32x32">
+<link rel="icon" href="icons/favicon-16.png?v=2026.12.14-12" type="image/png" sizes="16x16">
+<link rel="alternate icon" href="favicon.ico?v=2026.12.14-12" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2026.12.14-12" sizes="180x180">
+<link rel="manifest" href="manifest.webmanifest?v=2026.12.14-12">
 <meta name="theme-color" content="#1d4ed8">
-<link rel="stylesheet" href="css/style.css?v=2026.12.14-11">
+<link rel="stylesheet" href="css/style.css?v=2026.12.14-12">
 </head>
 <body>
 <div id="app">
@@ -101,7 +101,17 @@
         <button class="act wide" id="btn-center" style="width:100%;margin-top:8px">◯ Mittelkreis einfügen</button>
       </section>
       <section class="pal-sec" id="equip-palette"></section>
-      <p class="pal-hint">Version 2026.12.14-11<br>Gerät antippen = in die Mitte einfügen.<br>Gerät auf die Halle ziehen = dort einfügen.</p>
+      <section class="pal-sec" id="profile-sec">
+        <h2>Mein Profil</h2>
+        <p class="tpl-empty">Eigene Standardmaße, Stationen und Einstellungen als Datei sichern – z. B. als Backup oder um sie auf ein anderes Gerät zu übertragen.</p>
+        <div class="row2 prof-btns">
+          <button class="act" id="btn-prof-save" title="Profil als Datei speichern">⤓ Sichern</button>
+          <button class="act" id="btn-prof-load" title="Profil-Datei laden und übernehmen">⤒ Laden</button>
+        </div>
+        <input type="file" id="prof-input" accept=".json,application/json" hidden>
+        <p class="tpl-empty" id="prof-msg" aria-live="polite"></p>
+      </section>
+      <p class="pal-hint">Version 2026.12.14-12<br>Gerät antippen = in die Mitte einfügen.<br>Gerät auf die Halle ziehen = dort einfügen.</p>
     </aside>
 
     <div id="stage-wrap">
@@ -257,15 +267,15 @@
   </div>
 </div>
 
-<script src="lib/konva.min.js?v=2026.12.14-11"></script>
-<script src="lib/three.min.js?v=2026.12.14-11"></script>
-<script src="js/config.js?v=2026.12.14-11"></script>
-<script src="js/fields.js?v=2026.12.14-11"></script>
-<script src="js/equipment.js?v=2026.12.14-11"></script>
-<script src="js/state.js?v=2026.12.14-11"></script>
-<script src="js/editor.js?v=2026.12.14-11"></script>
-<script src="js/view3d.js?v=2026.12.14-11"></script>
-<script src="js/ui.js?v=2026.12.14-11"></script>
-<script src="js/app.js?v=2026.12.14-11"></script>
+<script src="lib/konva.min.js?v=2026.12.14-12"></script>
+<script src="lib/three.min.js?v=2026.12.14-12"></script>
+<script src="js/config.js?v=2026.12.14-12"></script>
+<script src="js/fields.js?v=2026.12.14-12"></script>
+<script src="js/equipment.js?v=2026.12.14-12"></script>
+<script src="js/state.js?v=2026.12.14-12"></script>
+<script src="js/editor.js?v=2026.12.14-12"></script>
+<script src="js/view3d.js?v=2026.12.14-12"></script>
+<script src="js/ui.js?v=2026.12.14-12"></script>
+<script src="js/app.js?v=2026.12.14-12"></script>
 </body>
 </html>

@@ -54,6 +54,96 @@
   function saveTemplates(a) {
     try { localStorage.setItem(TPL_KEY, JSON.stringify(a)); return true; } catch (e) { return false; }
   }
+  // Station aus einer Datei prüfen: Name und Elemente mit Typ
+  function cleanTemplate(t) {
+    if (!t || typeof t !== 'object' || !Array.isArray(t.items)) return null;
+    var items = t.items.filter(function (it) { return it && typeof it === 'object' && typeof it.type === 'string' && it.type !== 'field'; })
+      .map(function (it) { var c = JSON.parse(JSON.stringify(it)); delete c.id; delete c.locked; return c; });
+    if (!items.length) return null;
+    return { id: String(t.id || ('t' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36))).slice(0, 40),
+      name: String(t.name || 'Station').slice(0, 40), items: items };
+  }
+  function sameTemplate(a, b) { return a.name === b.name && JSON.stringify(a.items) === JSON.stringify(b.items); }
+  // Stationen übernehmen: gleiche ID wird ersetzt, inhaltsgleiche werden übersprungen. Liefert { added, updated }
+  function mergeTemplates(list) {
+    var own = loadTemplates(), added = 0, updated = 0;
+    (Array.isArray(list) ? list : []).forEach(function (raw) {
+      var t = cleanTemplate(raw);
+      if (!t) return;
+      var i = -1;
+      own.forEach(function (o, k) { if (o.id === t.id) i = k; });
+      if (i >= 0) { if (!sameTemplate(own[i], t)) { own[i] = t; updated++; } return; }
+      if (own.some(function (o) { return sameTemplate(o, t); })) return;
+      own.push(t); added++;
+    });
+    if (added || updated) saveTemplates(own);
+    return { added: added, updated: updated };
+  }
+  // Stationen aus einer Plan-Datei, die in der eigenen Palette fehlen
+  function missingTemplates(list) {
+    var own = loadTemplates();
+    return (Array.isArray(list) ? list : []).map(cleanTemplate).filter(function (t) {
+      return t && !own.some(function (o) { return o.id === t.id || sameTemplate(o, t); });
+    });
+  }
+
+  // ---------------------------------------------------------------- Profil (Datei)
+  function profileMsg(t) { var m = document.getElementById('prof-msg'); if (m) m.textContent = t; }
+  function saveProfile() {
+    var prof = { app: 'hallenplaner-profil', version: 1, saved: new Date().toISOString(),
+      equipStd: HP.equipment.allStd(), templates: loadTemplates(), prefs: { icons: iconStyle, export: expOpts } };
+    var blob = new Blob([JSON.stringify(prof, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob), d = new Date();
+    download(url, 'hallenplaner-profil_' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.json');
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    var ns = Object.keys(prof.equipStd).length, nt = prof.templates.length;
+    profileMsg('Profil gesichert: ' + nt + (nt === 1 ? ' Station, ' : ' Stationen, ') + ns + (ns === 1 ? ' Standardmaß.' : ' Standardmaße.'));
+  }
+  function loadProfile(data) {
+    if (!data || data.app !== 'hallenplaner-profil') throw new Error('Keine Profil-Datei des Hallenplaners.');
+    var ns = HP.equipment.mergeStd(data.equipStd), r = mergeTemplates(data.templates), p = data.prefs || {};
+    if (p.icons === '2d' || p.icons === '3d') { iconStyle = p.icons; try { localStorage.setItem('hallenplaner.icons', iconStyle); } catch (x) { /* */ } }
+    if (p.export && typeof p.export === 'object') {
+      Object.keys(expOpts).forEach(function (k) { if (p.export[k] !== undefined && typeof p.export[k] === typeof expOpts[k]) expOpts[k] = p.export[k]; });
+      try { localStorage.setItem(EXP_KEY, JSON.stringify(expOpts)); } catch (x) { /* */ }
+    }
+    buildPalette();
+    buildProps();
+    profileMsg('Profil geladen: ' + r.added + ' neue und ' + r.updated + ' aktualisierte Stationen, ' + ns + (ns === 1 ? ' Standardmaß.' : ' Standardmaße.'));
+  }
+  function readProfileFile(f) {
+    var rd = new FileReader();
+    rd.onload = function () {
+      try { loadProfile(JSON.parse(rd.result)); }
+      catch (err) {
+        var plan = false;
+        try { var d = JSON.parse(rd.result); plan = d && d.app === 'hallenplaner'; } catch (x) { /* */ }
+        profileMsg(plan ? 'Das ist ein Plan, keine Profil-Datei. Pläne bitte über „Öffnen“ laden.' : 'Die Datei konnte nicht geladen werden: ' + err.message);
+      }
+    };
+    rd.readAsText(f);
+  }
+  function bindProfile() {
+    $('#btn-prof-save').addEventListener('click', saveProfile);
+    $('#btn-prof-load').addEventListener('click', function () { $('#prof-input').click(); });
+    $('#prof-input').addEventListener('change', function (e) {
+      var f = e.target.files && e.target.files[0];
+      if (f) readProfileFile(f);
+      e.target.value = '';
+    });
+  }
+  // Nach dem Öffnen eines Plans: mitgelieferte Stationen anbieten
+  function offerPlanTemplates(data) {
+    var miss = missingTemplates(data && data.stations);
+    if (!miss.length) return;
+    var names = miss.slice(0, 6).map(function (t) { return '„' + t.name + '“'; }).join(', ') + (miss.length > 6 ? ' …' : '');
+    if (window.confirm('Der Plan enthält ' + (miss.length === 1 ? 'eine eigene Station, die' : miss.length + ' eigene Stationen, die') + ' in deiner Palette fehl' + (miss.length === 1 ? 't' : 'en') + ':\n' + names + '\n\nIn „Eigene Stationen“ übernehmen?')) {
+      var r = mergeTemplates(miss);
+      buildPalette();
+      profileMsg(r.added + (r.added === 1 ? ' Station' : ' Stationen') + ' aus dem Plan übernommen.');
+    }
+  }
+
   // Kleine SVG-Vorschau der Station
   function tplPreview(t) {
     var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -594,7 +684,10 @@
   }
 
   function saveJSON() {
-    var blob = new Blob([S.exportJSON()], { type: 'application/json' });
+    // Eigene Stationen reisen mit dem Plan mit (Kolleginnen und Kollegen können sie beim Öffnen übernehmen)
+    var out = JSON.parse(S.exportJSON()), tpls = loadTemplates();
+    if (tpls.length) out.stations = tpls;
+    var blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
     var url = URL.createObjectURL(blob);
     download(url, S.fileName('json'));
     setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
@@ -1269,9 +1362,19 @@
       if (!f) return;
       var r = new FileReader();
       r.onload = function () {
-        try { E.select(null); S.load(JSON.parse(r.result)); }
-        catch (err) { window.alert('Die Datei konnte nicht geladen werden: ' + err.message); }
+        var data = null;
+        try { data = JSON.parse(r.result); } catch (err) { window.alert('Die Datei konnte nicht geladen werden: ' + err.message); e.target.value = ''; return; }
         e.target.value = '';
+        if (data && data.app === 'hallenplaner-profil') {
+          if (window.confirm('Das ist eine Profil-Datei (Standardmaße und Stationen), kein Plan. Profil übernehmen?')) {
+            try { loadProfile(data); window.alert(document.getElementById('prof-msg').textContent); }
+            catch (err2) { window.alert(err2.message); }
+          }
+          return;
+        }
+        try { E.select(null); S.load(data); }
+        catch (err) { window.alert('Die Datei konnte nicht geladen werden: ' + err.message); return; }
+        offerPlanTemplates(data);
       };
       r.readAsText(f);
     });
@@ -1382,6 +1485,7 @@
       bindTouchGuards();
       bindSetups();
       bindUnload();
+      bindProfile();
       buildSetups();
       dirtyMark();
       $('#title').value = S.doc.title || '';

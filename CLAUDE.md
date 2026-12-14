@@ -36,6 +36,7 @@ Der vollständige Bauplan steht in [BAUPLAN.md](BAUPLAN.md).
 - `equip`: `kind, x, y, w, h, rotation, color, label, number, parts`, optional `height` (3D)
 - `doc.hall.type`: `dreifach` (45 × 27), `einfach` (27 × 15) oder `eigen` (`length`, `width`, `parts` = 1–4 gleich große Hallenteile); `HP.state.hallInfo()` liefert Name, Maße und Trennvorhänge, `applyHall()` überträgt sie nach `HP.config.hall`/`dividers`. Undo-Schritte enthalten alle Aufbauten, den aktiven Aufbau **und** die Halle.
 - Browser-Speicher (nicht in der Datei): `hallenplaner.autosave.v1` (Plan), `hallenplaner.dirty` (nicht als Datei gespeichert), `hallenplaner.equipStd` (eigene Standardmaße), `hallenplaner.templates` (eigene Stationen), `hallenplaner.icons`, `hallenplaner.export`.
+- Profil-Datei (`ui.js`, „Mein Profil“): `{ app: 'hallenplaner-profil', version: 1, saved, equipStd, templates, prefs: { icons, export } }`; Laden ergänzt (gleiche Stations-ID wird ersetzt, inhaltsgleiche übersprungen). Plan-Dateien enthalten zusätzlich `stations` (eigene Stationen beim Speichern) – `normalize()` ignoriert das Feld, `ui.js` bietet fehlende Stationen nach dem Öffnen an.
 - Stapeln: `HP.equipment.stack(items)` liefert je Gerät `base` (Unterkante), `level`, `under`; genutzt von 2D (Schatten, Lagen-Nummer) und 3D (Höhe).
 - optional: `sport` (bei aufgelösten Feldlinien), `locked`
 

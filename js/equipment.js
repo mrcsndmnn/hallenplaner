@@ -360,6 +360,22 @@
       custom[kind] = o; saveStd();
     },
     clearStd: function (kind) { delete custom[kind]; saveStd(); },
+    // Für das Profil: alle eigenen Standardmaße lesen bzw. aus einer Datei übernehmen
+    allStd: function () { return JSON.parse(JSON.stringify(custom)); },
+    mergeStd: function (obj) {
+      var n = 0;
+      if (!obj || typeof obj !== 'object') return 0;
+      Object.keys(obj).forEach(function (kind) {
+        var v = obj[kind];
+        if (!byId[kind] || !v || typeof v !== 'object') return;
+        var o = {};
+        ['w', 'h', 'height', 'parts'].forEach(function (k) { if (typeof v[k] === 'number' && v[k] > 0 && v[k] < 100) o[k] = v[k]; });
+        if (!Object.keys(o).length) return;
+        custom[kind] = o; n++;
+      });
+      saveStd();
+      return n;
+    },
     list: list,
     get: function (id) { return byId[id]; },
     groups: { gross: 'Großgeräte', klein: 'Kleingeräte' },
