@@ -768,7 +768,18 @@
     b.setAttribute('aria-pressed', on);
     b.querySelector('.lb').textContent = on ? 'Beenden' : 'Vollbild';
     b.title = on ? 'Vollbild beenden (Taste F oder Esc)' : 'Vollbild ein/aus (Taste F)';
-    document.getElementById('app').classList.toggle('is-fullscreen', on);
+    var app = document.getElementById('app');
+    if (app.classList.contains('is-fullscreen') !== on) {
+      // Beim Wechsel ins Vollbild sind beide Seitenmenüs zunächst ausgeblendet
+      app.classList.remove('fs-pal', 'fs-props');
+      app.classList.toggle('is-fullscreen', on);
+    }
+    syncPanelButtons();
+  }
+  function syncPanelButtons() {
+    var app = document.getElementById('app'), fs = app.classList.contains('is-fullscreen');
+    $('#btn-palette').setAttribute('aria-pressed', fs ? app.classList.contains('fs-pal') : !app.classList.contains('palette-closed'));
+    $('#btn-props').setAttribute('aria-pressed', fs && app.classList.contains('fs-props'));
   }
   function bindFullscreen() {
     var b = $('#btn-fs');
@@ -825,8 +836,14 @@
 
   function bindToolbar() {
     $('#btn-palette').addEventListener('click', function () {
-      $('#app').classList.toggle('palette-closed');
-      $('#btn-palette').setAttribute('aria-pressed', !$('#app').classList.contains('palette-closed'));
+      var app = $('#app');
+      if (app.classList.contains('is-fullscreen')) app.classList.toggle('fs-pal');
+      else app.classList.toggle('palette-closed');
+      syncPanelButtons();
+    });
+    $('#btn-props').addEventListener('click', function () {
+      $('#app').classList.toggle('fs-props');
+      syncPanelButtons();
     });
     $('#btn-new').addEventListener('click', function () {
       if (window.confirm('Neuen Aufbau beginnen? Der aktuelle Aufbau wird verworfen (vorher speichern!).')) { E.select(null); S.reset(); }
@@ -936,7 +953,7 @@
       bindFullscreen();
       $('#title').value = S.doc.title || '';
       if (window.matchMedia && window.matchMedia('(orientation: portrait) and (max-width: 1100px)').matches) $('#app').classList.add('palette-closed');
-      $('#btn-palette').setAttribute('aria-pressed', !$('#app').classList.contains('palette-closed'));
+      syncPanelButtons();
       buildProps();
       refreshToolbar();
     },

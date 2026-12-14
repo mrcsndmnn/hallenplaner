@@ -15,18 +15,19 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Hallenplaner">
 <meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
-<meta name="hallenplaner-version" content="2026.12.14-1">
-<link rel="stylesheet" href="css/style.css?v=2026.12.14-1">
+<meta name="hallenplaner-version" content="2026.12.14-2">
+<link rel="stylesheet" href="css/style.css?v=2026.12.14-2">
 </head>
 <body>
 <div id="app">
   <header id="toolbar" role="toolbar" aria-label="Werkzeugleiste">
     <div class="tb-group">
       <button class="tb" id="btn-palette" title="Gerätepalette ein-/ausklappen" aria-label="Gerätepalette ein-/ausklappen"><span class="ic">☰</span><span class="lb">Palette</span></button>
+      <button class="tb only-fs" id="btn-props" title="Eigenschaften ein-/ausblenden" aria-label="Eigenschaften ein-/ausblenden" aria-pressed="false"><span class="ic">▤</span><span class="lb">Eigensch.</span></button>
       <button class="tb toggle" id="btn-3d" title="Zwischen 2D-Plan und 3D-Ansicht wechseln" aria-pressed="false"><span class="ic">🧊</span><span class="lb">3D</span></button>
       <button class="tb toggle" id="btn-fs" title="Vollbild ein/aus (Taste F)" aria-pressed="false"><span class="ic">⛶</span><span class="lb">Vollbild</span></button>
     </div>
-    <div class="tb-group">
+    <div class="tb-group fs-hide">
       <button class="tb" id="btn-new" title="Neuer Aufbau"><span class="ic">✚</span><span class="lb">Neu</span></button>
       <button class="tb" id="btn-open" title="Aufbau öffnen (.json)"><span class="ic">📂</span><span class="lb">Öffnen</span></button>
       <button class="tb" id="btn-save" title="Aufbau speichern (.json) – Strg+S"><span class="ic">💾</span><span class="lb">Speichern</span></button>
@@ -35,7 +36,7 @@
       <button class="tb" id="btn-mat" title="Materialliste der Geräte anzeigen, drucken oder kopieren"><span class="ic">📋</span><span class="lb">Material</span></button>
       <input type="file" id="file-input" accept=".json,application/json" hidden>
     </div>
-    <div class="tb-group tb-title">
+    <div class="tb-group tb-title fs-hide">
       <input id="title" type="text" placeholder="Titel des Aufbaus, z. B. Klasse 5 – Gerätelandschaft Springen" aria-label="Titel des Aufbaus">
     </div>
     <div class="tb-group only2d" id="tools">
@@ -50,9 +51,9 @@
       <button class="tb" id="btn-dup" title="Duplizieren – Strg+D"><span class="ic">⧉</span><span class="lb">Kopie</span></button>
       <button class="tb" id="btn-rot" title="Um 90° drehen"><span class="ic">⟳</span><span class="lb">90°</span></button>
       <button class="tb danger" id="btn-del" title="Löschen – Entf"><span class="ic">🗑</span><span class="lb">Löschen</span></button>
-      <button class="tb danger" id="btn-clear" title="Halle leeren: alle Geräte im aktuellen Bereich entfernen (Linien und Spielfelder bleiben)"><span class="ic">🧹</span><span class="lb">Leeren</span></button>
+      <button class="tb danger fs-hide" id="btn-clear" title="Halle leeren: alle Geräte im aktuellen Bereich entfernen (Linien und Spielfelder bleiben)"><span class="ic">🧹</span><span class="lb">Leeren</span></button>
     </div>
-    <div class="tb-group only2d">
+    <div class="tb-group only2d fs-hide">
       <button class="tb toggle" id="tg-grid" title="Raster 0,5 m ein-/ausblenden"><span class="ic">▦</span><span class="lb">Raster</span></button>
       <button class="tb toggle" id="tg-snap" title="Am Raster einrasten"><span class="ic">⌖</span><span class="lb">Einrasten</span></button>
       <button class="tb toggle" id="tg-rot" title="Drehen in 15°-Schritten (Alt-Taste hält es kurz aus)"><span class="ic">∠</span><span class="lb">15°</span></button>
@@ -86,7 +87,7 @@
         <button class="act wide" id="btn-center" style="width:100%;margin-top:8px">◯ Mittelkreis einfügen</button>
       </section>
       <section class="pal-sec" id="equip-palette"></section>
-      <p class="pal-hint">Version 2026.12.14-1<br>Gerät antippen = in die Mitte einfügen.<br>Gerät auf die Halle ziehen = dort einfügen.</p>
+      <p class="pal-hint">Version 2026.12.14-2<br>Gerät antippen = in die Mitte einfügen.<br>Gerät auf die Halle ziehen = dort einfügen.</p>
     </aside>
 
     <div id="stage-wrap">
@@ -194,15 +195,15 @@
   </div>
 </div>
 
-<script src="lib/konva.min.js?v=2026.12.14-1"></script>
-<script src="lib/three.min.js?v=2026.12.14-1"></script>
-<script src="js/config.js?v=2026.12.14-1"></script>
-<script src="js/fields.js?v=2026.12.14-1"></script>
-<script src="js/equipment.js?v=2026.12.14-1"></script>
-<script src="js/state.js?v=2026.12.14-1"></script>
-<script src="js/editor.js?v=2026.12.14-1"></script>
-<script src="js/view3d.js?v=2026.12.14-1"></script>
-<script src="js/ui.js?v=2026.12.14-1"></script>
-<script src="js/app.js?v=2026.12.14-1"></script>
+<script src="lib/konva.min.js?v=2026.12.14-2"></script>
+<script src="lib/three.min.js?v=2026.12.14-2"></script>
+<script src="js/config.js?v=2026.12.14-2"></script>
+<script src="js/fields.js?v=2026.12.14-2"></script>
+<script src="js/equipment.js?v=2026.12.14-2"></script>
+<script src="js/state.js?v=2026.12.14-2"></script>
+<script src="js/editor.js?v=2026.12.14-2"></script>
+<script src="js/view3d.js?v=2026.12.14-2"></script>
+<script src="js/ui.js?v=2026.12.14-2"></script>
+<script src="js/app.js?v=2026.12.14-2"></script>
 </body>
 </html>

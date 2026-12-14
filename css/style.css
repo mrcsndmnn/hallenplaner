@@ -226,6 +226,23 @@ button, input, select { font: inherit; color: inherit; }
   #palette { width: 200px; }
 }
 
+/* ---------- Vollbild: schmale Leiste, Seitenmenüs als einblendbare Overlays ---------- */
+#app:not(.is-fullscreen) .only-fs { display: none !important; }
+#app.is-fullscreen .fs-hide { display: none !important; }
+#app.is-fullscreen #toolbar { flex-wrap: nowrap; overflow-x: auto; padding: 3px 6px; gap: 2px 4px; scrollbar-width: none; }
+#app.is-fullscreen #toolbar::-webkit-scrollbar { display: none; }
+#app.is-fullscreen .tb-group + .tb-group { padding-left: 4px; }
+#app.is-fullscreen .tb { height: 40px; min-width: 40px; flex: none; }
+#app.is-fullscreen .tb .lb { display: none; }
+#app.is-fullscreen #palette, #app.is-fullscreen #props {
+  display: none; position: absolute; top: 0; bottom: 0; z-index: 20; height: auto; max-width: 85vw;
+  box-shadow: 0 0 18px rgba(0,0,0,.2);
+}
+#app.is-fullscreen #palette { left: 0; }
+#app.is-fullscreen #props { right: 0; width: 290px; border-top: none; border-left: 1px solid var(--line); order: 0; }
+#app.is-fullscreen.fs-pal #palette { display: block; }
+#app.is-fullscreen.fs-props #props { display: block; }
+
 /* ---------- Druck ---------- */
 @media print {
   @page { size: A4 landscape; margin: 10mm; }
