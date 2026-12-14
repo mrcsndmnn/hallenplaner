@@ -341,6 +341,8 @@
 
   // iPad/iPhone: Safari begrenzt den Canvas-Speicher stark – daher kleinere Bilder
   var IOS = /iP(ad|hone|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  // Safari blendet im Vollbild oben links ein eigenes Schließen-Kreuz ein – dafür Platz lassen (CSS .ios)
+  if (IOS) document.documentElement.classList.add('ios');
   var EXPORT_LONG = IOS ? 2800 : 3900;      // 2D: lange Bildseite in px (A4 mit ca. 240 dpi)
   var EXPORT_LONG_3D = IOS ? 2048 : 3900;   // 3D
 
