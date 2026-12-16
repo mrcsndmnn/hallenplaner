@@ -1,0 +1,3 @@
+# Stundenaufbauten (Skill „stundenaufbau“) bleiben lokal und werden nicht über GitHub Pages veröffentlicht.
+# Geprüfte Aufbauten gezielt veröffentlichen mit: git add -f aufbauten/<datei>
+aufbauten/
