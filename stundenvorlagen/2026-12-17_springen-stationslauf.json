@@ -3,7 +3,7 @@
   "version": 2,
   "title": "Springen – Stationslauf (Kl. 2)",
   "hall": {
-    "type": "dreifach"
+    "type": "einfach"
   },
   "settings": {
     "grid": true,
@@ -11,7 +11,7 @@
     "rotationSnap": true,
     "dividers": true,
     "lockLines": false,
-    "region": "1",
+    "region": "all",
     "sports": {
       "handball": false,
       "basketball": false,
@@ -21,339 +21,179 @@
   },
   "setups": [
     {
-      "id": "simxqk6txzdt",
+      "id": "simxqmn3in5ol",
       "name": "Aufwärmen",
       "items": [
         {
           "type": "field",
-          "sport": "handball",
-          "x": 22.5,
-          "y": 13.5,
+          "sport": "volleyball",
+          "x": 13.5,
+          "y": 7.5,
           "rotation": 0,
-          "color": "#1d5fd1",
+          "color": "#f08c00",
           "width": 0.05,
-          "id": "imxqk6txz2do"
+          "id": "imxqmn3in2s3"
         },
         {
           "type": "field",
-          "sport": "basketball",
-          "x": 22.5,
-          "y": 13.5,
+          "sport": "badminton",
+          "x": 13.5,
+          "y": 3.75,
           "rotation": 0,
-          "color": "#d62828",
+          "color": "#2b9348",
           "width": 0.05,
-          "id": "imxqk6txz3ik"
-        },
-        {
-          "type": "field",
-          "sport": "volleyball",
-          "x": 7.5,
-          "y": 13.5,
-          "rotation": 90,
-          "color": "#f08c00",
-          "width": 0.05,
-          "id": "imxqk6txz4yy"
+          "id": "imxqmn3in3t0"
         },
         {
           "type": "field",
           "sport": "badminton",
-          "x": 3.75,
-          "y": 13.5,
-          "rotation": 90,
+          "x": 13.5,
+          "y": 11.25,
+          "rotation": 0,
           "color": "#2b9348",
           "width": 0.05,
-          "id": "imxqk6txz585"
-        },
-        {
-          "type": "field",
-          "sport": "badminton",
-          "x": 11.25,
-          "y": 13.5,
-          "rotation": 90,
-          "color": "#2b9348",
-          "width": 0.05,
-          "id": "imxqk6txz6s8"
-        },
-        {
-          "type": "field",
-          "sport": "volleyball",
-          "x": 22.5,
-          "y": 13.5,
-          "rotation": 90,
-          "color": "#f08c00",
-          "width": 0.05,
-          "id": "imxqk6txz7vn"
-        },
-        {
-          "type": "field",
-          "sport": "badminton",
-          "x": 18.75,
-          "y": 13.5,
-          "rotation": 90,
-          "color": "#2b9348",
-          "width": 0.05,
-          "id": "imxqk6txz8dt"
-        },
-        {
-          "type": "field",
-          "sport": "badminton",
-          "x": 26.25,
-          "y": 13.5,
-          "rotation": 90,
-          "color": "#2b9348",
-          "width": 0.05,
-          "id": "imxqk6txz9z2"
-        },
-        {
-          "type": "field",
-          "sport": "volleyball",
-          "x": 37.5,
-          "y": 13.5,
-          "rotation": 90,
-          "color": "#f08c00",
-          "width": 0.05,
-          "id": "imxqk6txzajp"
-        },
-        {
-          "type": "field",
-          "sport": "badminton",
-          "x": 33.75,
-          "y": 13.5,
-          "rotation": 90,
-          "color": "#2b9348",
-          "width": 0.05,
-          "id": "imxqk6txzbrq"
-        },
-        {
-          "type": "field",
-          "sport": "badminton",
-          "x": 41.25,
-          "y": 13.5,
-          "rotation": 90,
-          "color": "#2b9348",
-          "width": 0.05,
-          "id": "imxqk6txzcwl"
+          "id": "imxqmn3in4ak"
         },
         {
           "type": "equip",
           "kind": "huetchen",
           "x": 3,
-          "y": 5,
+          "y": 2.5,
           "w": 0.25,
           "h": 0.25,
           "rotation": 0,
           "color": "#f97316",
           "label": "",
           "number": "",
-          "id": "imxqk6txzect"
+          "id": "imxqmn3in6u5"
         },
         {
           "type": "equip",
           "kind": "huetchen",
-          "x": 12,
-          "y": 5,
+          "x": 24,
+          "y": 2.5,
           "w": 0.25,
           "h": 0.25,
           "rotation": 0,
           "color": "#f97316",
           "label": "",
           "number": "",
-          "id": "imxqk6txzf8p"
+          "id": "imxqmn3in7gj"
         },
         {
           "type": "equip",
           "kind": "huetchen",
-          "x": 12,
-          "y": 22,
+          "x": 24,
+          "y": 12.5,
           "w": 0.25,
           "h": 0.25,
           "rotation": 0,
           "color": "#f97316",
           "label": "",
           "number": "",
-          "id": "imxqk6txzgkl"
+          "id": "imxqmn3in89i"
         },
         {
           "type": "equip",
           "kind": "huetchen",
           "x": 3,
-          "y": 22,
+          "y": 12.5,
           "w": 0.25,
           "h": 0.25,
           "rotation": 0,
           "color": "#f97316",
           "label": "",
           "number": "",
-          "id": "imxqk6txzh3z"
+          "id": "imxqmn3in9ev"
         },
         {
           "type": "line",
           "x1": 4,
-          "y1": 5,
-          "x2": 11,
-          "y2": 5,
+          "y1": 2.5,
+          "x2": 23,
+          "y2": 2.5,
           "color": "#1d5fd1",
           "width": 0.08,
           "dash": false,
           "arrow": "end",
-          "id": "imxqk6txziz4"
+          "id": "imxqmn3inah7"
         },
         {
           "type": "line",
-          "x1": 12,
-          "y1": 6,
-          "x2": 12,
-          "y2": 21,
+          "x1": 24,
+          "y1": 3.5,
+          "x2": 24,
+          "y2": 11.5,
           "color": "#1d5fd1",
           "width": 0.08,
           "dash": false,
           "arrow": "end",
-          "id": "imxqk6txzjxo"
+          "id": "imxqmn3inbir"
         },
         {
           "type": "line",
-          "x1": 11,
-          "y1": 22,
+          "x1": 23,
+          "y1": 12.5,
           "x2": 4,
-          "y2": 22,
+          "y2": 12.5,
           "color": "#1d5fd1",
           "width": 0.08,
           "dash": false,
           "arrow": "end",
-          "id": "imxqk6txzk7c"
+          "id": "imxqmn3incl6"
         },
         {
           "type": "line",
           "x1": 3,
-          "y1": 21,
+          "y1": 11.5,
           "x2": 3,
-          "y2": 6,
+          "y2": 3.5,
           "color": "#1d5fd1",
           "width": 0.08,
           "dash": false,
           "arrow": "end",
-          "id": "imxqk6txzlp5"
+          "id": "imxqmn3indgn"
         }
       ]
     },
     {
-      "id": "simxqk6txzxmt",
+      "id": "simxqmn3inhdi",
       "name": "Hauptteil: Stationen",
       "items": [
         {
           "type": "field",
-          "sport": "handball",
-          "x": 22.5,
-          "y": 13.5,
+          "sport": "volleyball",
+          "x": 13.5,
+          "y": 7.5,
           "rotation": 0,
-          "color": "#1d5fd1",
+          "color": "#f08c00",
           "width": 0.05,
-          "id": "imxqk6txzmid"
+          "id": "imxqmn3ineu7"
         },
         {
           "type": "field",
-          "sport": "basketball",
-          "x": 22.5,
-          "y": 13.5,
+          "sport": "badminton",
+          "x": 13.5,
+          "y": 3.75,
           "rotation": 0,
-          "color": "#d62828",
+          "color": "#2b9348",
           "width": 0.05,
-          "id": "imxqk6txznly"
-        },
-        {
-          "type": "field",
-          "sport": "volleyball",
-          "x": 7.5,
-          "y": 13.5,
-          "rotation": 90,
-          "color": "#f08c00",
-          "width": 0.05,
-          "id": "imxqk6txzot3"
+          "id": "imxqmn3infsl"
         },
         {
           "type": "field",
           "sport": "badminton",
-          "x": 3.75,
-          "y": 13.5,
-          "rotation": 90,
+          "x": 13.5,
+          "y": 11.25,
+          "rotation": 0,
           "color": "#2b9348",
           "width": 0.05,
-          "id": "imxqk6txzprt"
-        },
-        {
-          "type": "field",
-          "sport": "badminton",
-          "x": 11.25,
-          "y": 13.5,
-          "rotation": 90,
-          "color": "#2b9348",
-          "width": 0.05,
-          "id": "imxqk6txzqu2"
-        },
-        {
-          "type": "field",
-          "sport": "volleyball",
-          "x": 22.5,
-          "y": 13.5,
-          "rotation": 90,
-          "color": "#f08c00",
-          "width": 0.05,
-          "id": "imxqk6txzr7t"
-        },
-        {
-          "type": "field",
-          "sport": "badminton",
-          "x": 18.75,
-          "y": 13.5,
-          "rotation": 90,
-          "color": "#2b9348",
-          "width": 0.05,
-          "id": "imxqk6txzsrl"
-        },
-        {
-          "type": "field",
-          "sport": "badminton",
-          "x": 26.25,
-          "y": 13.5,
-          "rotation": 90,
-          "color": "#2b9348",
-          "width": 0.05,
-          "id": "imxqk6txzt2t"
-        },
-        {
-          "type": "field",
-          "sport": "volleyball",
-          "x": 37.5,
-          "y": 13.5,
-          "rotation": 90,
-          "color": "#f08c00",
-          "width": 0.05,
-          "id": "imxqk6txzubv"
-        },
-        {
-          "type": "field",
-          "sport": "badminton",
-          "x": 33.75,
-          "y": 13.5,
-          "rotation": 90,
-          "color": "#2b9348",
-          "width": 0.05,
-          "id": "imxqk6txzva5"
-        },
-        {
-          "type": "field",
-          "sport": "badminton",
-          "x": 41.25,
-          "y": 13.5,
-          "rotation": 90,
-          "color": "#2b9348",
-          "width": 0.05,
-          "id": "imxqk6txzwuz"
+          "id": "imxqmn3ing28"
         },
         {
           "type": "equip",
           "kind": "langbank",
-          "x": 4,
+          "x": 3.5,
           "y": 3.5,
           "w": 3,
           "h": 0.3,
@@ -361,12 +201,12 @@
           "color": "#c8955a",
           "label": "Station 1: Kastensprung",
           "number": "1",
-          "id": "imxqk6txzywx"
+          "id": "imxqmn3ini1a"
         },
         {
           "type": "equip",
           "kind": "kasten",
-          "x": 4,
+          "x": 3.5,
           "y": 5.85,
           "w": 1.5,
           "h": 0.8,
@@ -375,12 +215,12 @@
           "label": "",
           "number": "1",
           "parts": 3,
-          "id": "imxqk6txzz2q"
+          "id": "imxqmn3inje0"
         },
         {
           "type": "equip",
           "kind": "weichboden",
-          "x": 4,
+          "x": 3.5,
           "y": 8.3,
           "w": 3,
           "h": 2,
@@ -388,336 +228,373 @@
           "color": "#2563eb",
           "label": "",
           "number": "1",
-          "id": "imxqk6txz1086"
+          "id": "imxqmn3ink3q"
         },
         {
           "type": "line",
-          "x1": 4,
+          "x1": 3.5,
           "y1": 1.6,
-          "x2": 4,
+          "x2": 3.5,
           "y2": 2,
           "color": "#1d5fd1",
           "width": 0.08,
           "dash": false,
           "arrow": "end",
-          "id": "imxqk6txz11bq"
+          "id": "imxqmn3inlsa"
         },
         {
           "type": "line",
-          "x1": 5.6,
+          "x1": 5.1,
           "y1": 9.2,
-          "x2": 5.6,
+          "x2": 5.1,
           "y2": 2.4,
           "color": "#6b7280",
           "width": 0.08,
           "dash": true,
           "arrow": "end",
-          "id": "imxqk6txz1293"
+          "id": "imxqmn3inmeh"
         },
         {
           "type": "equip",
           "kind": "reifen",
-          "x": 11,
-          "y": 2.5,
+          "x": 9,
+          "y": 3,
           "w": 0.75,
           "h": 0.75,
           "rotation": 0,
           "color": "#e11d48",
           "label": "Station 2: Reifenbahn",
           "number": "2",
-          "id": "imxqk6txz136p"
+          "id": "imxqmn3innp6"
+        },
+        {
+          "type": "equip",
+          "kind": "reifen",
+          "x": 9.8,
+          "y": 2.6,
+          "w": 0.75,
+          "h": 0.75,
+          "rotation": 0,
+          "color": "#e11d48",
+          "label": "",
+          "number": "2",
+          "id": "imxqmn3ino3g"
+        },
+        {
+          "type": "equip",
+          "kind": "reifen",
+          "x": 9.8,
+          "y": 3.4,
+          "w": 0.75,
+          "h": 0.75,
+          "rotation": 0,
+          "color": "#e11d48",
+          "label": "",
+          "number": "2",
+          "id": "imxqmn3inpxi"
         },
         {
           "type": "equip",
           "kind": "reifen",
           "x": 10.6,
-          "y": 3.3,
+          "y": 3,
           "w": 0.75,
           "h": 0.75,
           "rotation": 0,
           "color": "#e11d48",
           "label": "",
           "number": "2",
-          "id": "imxqk6txz14w5"
+          "id": "imxqmn3inqkb"
         },
         {
           "type": "equip",
           "kind": "reifen",
           "x": 11.4,
-          "y": 3.3,
+          "y": 2.6,
           "w": 0.75,
           "h": 0.75,
           "rotation": 0,
           "color": "#e11d48",
           "label": "",
           "number": "2",
-          "id": "imxqk6txz15to"
-        },
-        {
-          "type": "equip",
-          "kind": "reifen",
-          "x": 11,
-          "y": 4.1,
-          "w": 0.75,
-          "h": 0.75,
-          "rotation": 0,
-          "color": "#e11d48",
-          "label": "",
-          "number": "2",
-          "id": "imxqk6txz16ag"
-        },
-        {
-          "type": "equip",
-          "kind": "reifen",
-          "x": 10.6,
-          "y": 4.9,
-          "w": 0.75,
-          "h": 0.75,
-          "rotation": 0,
-          "color": "#e11d48",
-          "label": "",
-          "number": "2",
-          "id": "imxqk6txz17x5"
+          "id": "imxqmn3inr9y"
         },
         {
           "type": "equip",
           "kind": "reifen",
           "x": 11.4,
-          "y": 4.9,
+          "y": 3.4,
           "w": 0.75,
           "h": 0.75,
           "rotation": 0,
           "color": "#e11d48",
           "label": "",
           "number": "2",
-          "id": "imxqk6txz185q"
+          "id": "imxqmn3instl"
         },
         {
           "type": "equip",
           "kind": "reifen",
-          "x": 11,
-          "y": 5.7,
+          "x": 12.2,
+          "y": 3,
           "w": 0.75,
           "h": 0.75,
           "rotation": 0,
           "color": "#e11d48",
           "label": "",
           "number": "2",
-          "id": "imxqk6txz199u"
+          "id": "imxqmn3int44"
         },
         {
           "type": "equip",
           "kind": "reifen",
-          "x": 10.6,
-          "y": 6.5,
+          "x": 13,
+          "y": 2.6,
           "w": 0.75,
           "h": 0.75,
           "rotation": 0,
           "color": "#e11d48",
           "label": "",
           "number": "2",
-          "id": "imxqk6txz1ap7"
+          "id": "imxqmn3inu4v"
         },
         {
           "type": "equip",
           "kind": "reifen",
-          "x": 11.4,
-          "y": 6.5,
+          "x": 13,
+          "y": 3.4,
           "w": 0.75,
           "h": 0.75,
           "rotation": 0,
           "color": "#e11d48",
           "label": "",
           "number": "2",
-          "id": "imxqk6txz1biq"
+          "id": "imxqmn3invxc"
         },
         {
           "type": "equip",
           "kind": "reifen",
-          "x": 11,
-          "y": 7.3,
+          "x": 13.8,
+          "y": 3,
           "w": 0.75,
           "h": 0.75,
           "rotation": 0,
           "color": "#e11d48",
           "label": "",
           "number": "2",
-          "id": "imxqk6txz1cas"
+          "id": "imxqmn3inw3q"
         },
         {
           "type": "line",
-          "x1": 11,
-          "y1": 1.4,
-          "x2": 11,
-          "y2": 2,
+          "x1": 7.9,
+          "y1": 3,
+          "x2": 8.5,
+          "y2": 3,
           "color": "#1d5fd1",
           "width": 0.08,
           "dash": false,
           "arrow": "end",
-          "id": "imxqk6txz1dgf"
+          "id": "imxqmn3inxwj"
         },
         {
           "type": "line",
-          "x1": 12.6,
-          "y1": 7.8,
-          "x2": 12.6,
-          "y2": 2.2,
+          "x1": 14.3,
+          "y1": 4.6,
+          "x2": 8.7,
+          "y2": 4.6,
           "color": "#6b7280",
           "width": 0.08,
           "dash": true,
           "arrow": "end",
-          "id": "imxqk6txz1e8o"
+          "id": "imxqmn3inyt6"
         },
         {
           "type": "equip",
           "kind": "sprungseil",
-          "x": 3.25,
-          "y": 14,
+          "x": 19.75,
+          "y": 5,
           "w": 2.5,
           "h": 0.3,
           "rotation": 0,
           "color": "#2563eb",
           "label": "Station 3: Krokodilfluss",
           "number": "3",
-          "id": "imxqk6txz1fol"
+          "id": "imxqmn3inzn2"
         },
         {
           "type": "equip",
           "kind": "sprungseil",
-          "x": 5.75,
-          "y": 14,
+          "x": 22.25,
+          "y": 5,
           "w": 2.5,
           "h": 0.3,
           "rotation": 0,
           "color": "#2563eb",
           "label": "",
           "number": "3",
-          "id": "imxqk6txz1gn3"
+          "id": "imxqmn3in10l4"
         },
         {
           "type": "equip",
           "kind": "sprungseil",
-          "x": 3.25,
-          "y": 14.7,
+          "x": 19.75,
+          "y": 5.7,
           "w": 2.5,
           "h": 0.3,
           "rotation": 13.5,
           "color": "#2563eb",
           "label": "",
           "number": "3",
-          "id": "imxqk6txz1hn3"
+          "id": "imxqmn3in111u"
         },
         {
           "type": "equip",
           "kind": "sprungseil",
-          "x": 5.75,
-          "y": 15.3,
+          "x": 22.25,
+          "y": 6.3,
           "w": 2.5,
           "h": 0.3,
           "rotation": 13.5,
           "color": "#2563eb",
           "label": "",
           "number": "3",
-          "id": "imxqk6txz1i45"
+          "id": "imxqmn3in12yq"
         },
         {
           "type": "line",
-          "x1": 4.5,
-          "y1": 11.6,
-          "x2": 4.5,
-          "y2": 13.6,
+          "x1": 21,
+          "y1": 2,
+          "x2": 21,
+          "y2": 4.6,
           "color": "#1d5fd1",
           "width": 0.08,
           "dash": false,
           "arrow": "end",
-          "id": "imxqk6txz1jea"
+          "id": "imxqmn3in13l3"
+        },
+        {
+          "type": "line",
+          "x1": 24.6,
+          "y1": 7.2,
+          "x2": 24.6,
+          "y2": 2,
+          "color": "#6b7280",
+          "width": 0.08,
+          "dash": true,
+          "arrow": "end",
+          "id": "imxqmn3in14c3"
         },
         {
           "type": "equip",
-          "kind": "hochsprung",
-          "x": 4.5,
-          "y": 21.5,
-          "w": 4,
-          "h": 0.4,
+          "kind": "langbank",
+          "x": 21,
+          "y": 9.8,
+          "w": 3,
+          "h": 0.3,
           "rotation": 0,
-          "color": "#f5c400",
-          "label": "Zauberschnur mit Luftballons",
+          "color": "#c8955a",
+          "label": "Station 4: Bankhüpfen",
           "number": "4",
-          "id": "imxqk6txz1ksf"
+          "id": "imxqmn3in15es"
+        },
+        {
+          "type": "equip",
+          "kind": "langbank",
+          "x": 21,
+          "y": 11.8,
+          "w": 3,
+          "h": 0.3,
+          "rotation": 0,
+          "color": "#c8955a",
+          "label": "",
+          "number": "4",
+          "id": "imxqmn3in16b2"
         },
         {
           "type": "line",
-          "x1": 4.5,
-          "y1": 25.2,
-          "x2": 4.5,
-          "y2": 22.3,
+          "x1": 18,
+          "y1": 10.8,
+          "x2": 18.9,
+          "y2": 10.8,
           "color": "#1d5fd1",
           "width": 0.08,
           "dash": false,
           "arrow": "end",
-          "id": "imxqk6txz1lz6"
+          "id": "imxqmn3in1719"
+        },
+        {
+          "type": "line",
+          "x1": 22.9,
+          "y1": 13.2,
+          "x2": 19.1,
+          "y2": 13.2,
+          "color": "#6b7280",
+          "width": 0.08,
+          "dash": true,
+          "arrow": "end",
+          "id": "imxqmn3in181b"
         },
         {
           "type": "equip",
           "kind": "sprungseil",
-          "x": 11,
-          "y": 22,
+          "x": 12,
+          "y": 11.5,
           "w": 4,
           "h": 0.3,
           "rotation": 0,
           "color": "#2563eb",
           "label": "Langseil",
           "number": "5",
-          "id": "imxqk6txz1m5n"
+          "id": "imxqmn3in19yr"
         },
         {
           "type": "equip",
           "kind": "huetchen",
-          "x": 8.7,
-          "y": 22,
+          "x": 9.7,
+          "y": 11.5,
           "w": 0.25,
           "h": 0.25,
           "rotation": 0,
           "color": "#f97316",
           "label": "",
           "number": "5",
-          "id": "imxqk6txz1na2"
+          "id": "imxqmn3in1a1b"
         },
         {
           "type": "equip",
           "kind": "huetchen",
-          "x": 13.3,
-          "y": 22,
+          "x": 14.3,
+          "y": 11.5,
           "w": 0.25,
           "h": 0.25,
           "rotation": 0,
           "color": "#f97316",
           "label": "",
           "number": "5",
-          "id": "imxqk6txz1od4"
+          "id": "imxqmn3in1bhk"
         },
         {
           "type": "line",
-          "x1": 11,
-          "y1": 24.5,
-          "x2": 11,
-          "y2": 22.6,
+          "x1": 12,
+          "y1": 9,
+          "x2": 12,
+          "y2": 10.9,
           "color": "#1d5fd1",
           "width": 0.08,
           "dash": false,
           "arrow": "both",
-          "id": "imxqk6txz1pb0"
+          "id": "imxqmn3in1ch2"
         },
         {
           "type": "circle",
-          "x": 11,
-          "y": 14.5,
-          "r": 1.5,
+          "x": 7,
+          "y": 12.2,
+          "r": 1.4,
           "color": "#2b9348",
           "width": 0.05,
           "dash": false,
           "fill": true,
-          "id": "imxqk6txz1qb4"
+          "id": "imxqmn3in1d64"
         }
       ]
     }
