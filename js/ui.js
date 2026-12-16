@@ -87,6 +87,65 @@
     });
   }
 
+  // ---------------------------------------------------------------- Stundenvorlagen (Ordner stundenvorlagen/ im Repo)
+  var LESSON_DIR = 'stundenvorlagen/';
+  function lessonMsg(t) { $('#lesson-msg').textContent = t || ''; }
+  function closeLessons() { $('#lesson-dlg').hidden = true; }
+  function openLessons() {
+    var list = $('#lesson-list');
+    list.innerHTML = '<p class="mat-msg">Vorlagen werden geladen …</p>';
+    lessonMsg('');
+    $('#lesson-dlg').hidden = false;
+    $('#lesson-close').focus();
+    if (!/^https?:$/.test(location.protocol)) {
+      list.innerHTML = '';
+      lessonMsg('Stundenvorlagen gibt es nur, wenn der Planer über die Webseite (bzw. den Webserver) aufgerufen wird – nicht beim Öffnen der Datei index.html per Doppelklick.');
+      return;
+    }
+    fetch(LESSON_DIR + 'index.json', { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (idx) {
+      var v = (idx && Array.isArray(idx.vorlagen)) ? idx.vorlagen : [];
+      if (!v.length) { list.innerHTML = ''; lessonMsg('Es sind noch keine Stundenvorlagen hinterlegt.'); return; }
+      list.innerHTML = v.map(function (x, i) {
+        var info = [x.halle, (x.aufbauten || []).length > 1 ? 'Aufbauten: ' + x.aufbauten.join(', ') : '', x.stationen ? x.stationen + ' Stationen' : '']
+          .filter(Boolean).join(' · ');
+        return '<div class="lesson"><div class="lesson-txt"><b>' + esc(x.titel || x.datei) + '</b><small>' + esc(info) + '</small></div>' +
+          '<button class="act primary" data-lesson="' + i + '">Öffnen</button></div>';
+      }).join('');
+      list.onclick = function (e) {
+        var b = e.target.closest('[data-lesson]');
+        if (b) openLesson(v[parseInt(b.dataset.lesson, 10)]);
+      };
+    }).catch(function () {
+      list.innerHTML = '';
+      lessonMsg('Die Liste der Stundenvorlagen konnte nicht geladen werden (offline oder Ordner fehlt).');
+    });
+  }
+  function openLesson(x) {
+    if (!x || !/^[\w.\-]+\.json$/.test(x.datei)) { lessonMsg('Ungültiger Dateiname in der Vorlagenliste.'); return; }
+    if (S.dirty && S.hasContent() && !window.confirm('Der aktuelle Plan ist noch nicht als Datei gespeichert und wird durch die Vorlage ersetzt. Trotzdem öffnen?')) return;
+    lessonMsg('Vorlage wird geöffnet …');
+    fetch(LESSON_DIR + encodeURIComponent(x.datei), { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (data) {
+      E.select(null);
+      S.loadTemplate(data, x.datei);
+      closeLessons();
+      offerPlanTemplates(data);
+    }).catch(function (err) {
+      lessonMsg('Die Vorlage konnte nicht geöffnet werden: ' + err.message);
+    });
+  }
+  function bindLessons() {
+    $('#btn-lessons').addEventListener('click', openLessons);
+    $('#lesson-close').addEventListener('click', closeLessons);
+    $('#lesson-dlg').addEventListener('click', function (e) { if (e.target.id === 'lesson-dlg') closeLessons(); });
+    window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('#lesson-dlg').hidden) closeLessons(); });
+  }
+
   // ---------------------------------------------------------------- Profil (Datei)
   function profileMsg(t) { var m = document.getElementById('prof-msg'); if (m) m.textContent = t; }
   function saveProfile() {
@@ -583,7 +642,8 @@
   function dirtyMark() {
     var d = S.dirty && S.hasContent(), b = $('#btn-save');
     b.classList.toggle('dirty', d);
-    b.title = d ? 'Speichern – Strg+S (Änderungen sind noch nicht als Datei gespeichert)' : 'Speichern – Strg+S';
+    b.title = S.doc.vorlage && d ? 'Speichern – Strg+S (aus einer Stundenvorlage: legt eine eigene, neue Datei an)'
+      : d ? 'Speichern – Strg+S (Änderungen sind noch nicht als Datei gespeichert)' : 'Speichern – Strg+S';
   }
   function bindUnload() {
     window.addEventListener('beforeunload', function (e) {
@@ -1439,7 +1499,7 @@
       var typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
       var mod = e.ctrlKey || e.metaKey, k = e.key;
       // Solange ein Dialog offen ist, wirken die Tastenkürzel nicht auf den Plan
-      if (!document.getElementById('export-dlg').hidden || !document.getElementById('mat-dlg').hidden || !document.getElementById('print-dlg').hidden || !document.getElementById('hall-dlg').hidden) return;
+      if (!document.getElementById('export-dlg').hidden || !document.getElementById('mat-dlg').hidden || !document.getElementById('print-dlg').hidden || !document.getElementById('hall-dlg').hidden || !document.getElementById('lesson-dlg').hidden) return;
       if (k === 'Escape' && !$('#setup-menu').hidden) { closeSetupMenu(); return; }
       if (mod && (k === 's' || k === 'S')) { e.preventDefault(); saveJSON(); return; }
       if (typing) { if (k === 'Escape') e.target.blur(); return; }
@@ -1486,6 +1546,7 @@
       bindSetups();
       bindUnload();
       bindProfile();
+      bindLessons();
       buildSetups();
       dirtyMark();
       $('#title').value = S.doc.title || '';

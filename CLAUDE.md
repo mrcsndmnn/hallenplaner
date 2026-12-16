@@ -25,6 +25,8 @@ Der vollständige Bauplan steht in [BAUPLAN.md](BAUPLAN.md).
 | `js/app.js` | Start und Verdrahtung |
 | `favicon.svg`, `favicon.ico`, `icons/` | App-Icon (Hallen-Draufsicht mit Langbank, Hütchen und Ball): SVG ist die Vorlage, PNG/ICO daraus gerendert; `apple-touch-icon.png` ohne Rundung (iOS rundet selbst) |
 | `manifest.webmanifest` | Name, Farben und Icons für „Zum Home-Bildschirm“ |
+| `stundenvorlagen/` | Öffentliche Stundenvorlagen (Plan-`.json` + erzeugendes `.aufbau.js`) für den Knopf „Stundenvorlagen“. `index.json` ist die Liste, die der Planer liest – nach jeder Änderung `node stundenvorlagen/liste-erzeugen.js` ausführen. Vorlagen werden immer als Kopie geöffnet (`HP.state.loadTemplate`, Feld `doc.vorlage`, Dateiname beim Speichern mit `_eigene-fassung`). |
+| `aufbauten/` | Lokale Entwürfe des Skills `stundenaufbau` (`.claude/skills/`), per `.gitignore` nicht im Repo |
 | `sw.js` | Service Worker (Offline): Startseite Netz zuerst, `?v=`-Dateien aus dem Zwischenspeicher; liest die zu speichernden Dateien selbst aus `index.html` und räumt alte Versionen weg – bei neuen Dateien nichts eintragen, nur `?v=` anhängen |
 
 ## Datenmodell (`HP.state.doc`)

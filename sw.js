@@ -29,7 +29,7 @@ function refresh(given) {
         }).then(function () {
           return c.keys().then(function (reqs) {
             return Promise.all(reqs.map(function (r) {
-              if (keep.indexOf(r.url) < 0) return c.delete(r);
+              if (keep.indexOf(r.url) < 0 && r.url.indexOf('/stundenvorlagen/') < 0) return c.delete(r);
             }));
           });
         });
@@ -62,6 +62,18 @@ self.addEventListener('fetch', function (e) {
         return hit || new Response('<p style="font-family:sans-serif;padding:20px">Der Hallenplaner ist offline noch nicht verfügbar. Bitte einmal mit Internetverbindung öffnen.</p>',
           { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
       });
+    }));
+    return;
+  }
+
+  // Stundenvorlagen: Netz zuerst (neue Vorlagen erscheinen sofort), offline die zuletzt geladene Fassung
+  if (url.pathname.indexOf('/stundenvorlagen/') >= 0 && /\.json$/.test(url.pathname)) {
+    var key = url.origin + url.pathname;
+    e.respondWith(fetch(req).then(function (res) {
+      if (res.ok) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(key, copy); }); }
+      return res;
+    }).catch(function () {
+      return caches.open(CACHE).then(function (c) { return c.match(key); }).then(function (hit) { return hit || Response.error(); });
     }));
     return;
   }

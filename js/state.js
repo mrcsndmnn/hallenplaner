@@ -94,6 +94,8 @@
     var d = { app: 'hallenplaner', version: 2, title: String(doc.title || ''),
       hall: hallOf(doc.hall && doc.hall.type ? doc.hall.type : (doc.hall && doc.hall.length < 40 ? 'einfach' : 'dreifach'), doc.hall),
       settings: defaultSettings(), setups: [], active: 0 };
+    // Plan stammt aus einer Stundenvorlage: Dateiname der Vorlage (verhindert, dass beim Speichern derselbe Name entsteht)
+    if (doc.vorlage) d.vorlage = String(doc.vorlage).slice(0, 120);
     var s = doc.settings || {};
     Object.keys(d.settings).forEach(function (k) {
       if (k === 'sports') Object.assign(d.settings.sports, s.sports || {});
@@ -295,7 +297,18 @@
       var t = (S.displayTitle() || 'Aufbau').toLowerCase()
         .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
         .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'aufbau';
+      // Aus einer Vorlage entstandene Pläne bekommen nie den Dateinamen der Vorlage
+      if (S.doc.vorlage) t += '_eigene-fassung';
       return date + '_' + t + '.' + ext;
+    },
+    // Stundenvorlage als Kopie öffnen: gilt sofort als „noch nicht als eigene Datei gespeichert“
+    loadTemplate: function (data, datei) {
+      var d = JSON.parse(JSON.stringify(data));
+      d.vorlage = String(datei || 'vorlage');
+      S.load(d);
+      setDirty(true);
+      S.save();
+      emit('dirty');
     },
 
     exportJSON: function () { return JSON.stringify(S.doc, null, 2); }

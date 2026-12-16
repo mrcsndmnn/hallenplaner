@@ -144,6 +144,16 @@ button, input, select { font: inherit; color: inherit; }
 #btn-save.dirty::after {
   content: ''; position: absolute; top: 4px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: #f97316; border: 2px solid #fff;
 }
+#lesson-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 4px; }
+.lesson {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fafbfc;
+}
+.lesson .lesson-txt { flex: 1; min-width: 0; }
+.lesson b { display: block; font-size: 15px; }
+.lesson small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.4; margin-top: 2px; }
+.lesson .act { flex: none; }
+#lesson-dlg .act.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+.vorlage-hint { color: #92400e; }
 .dlg-sub { font-size: 15px; margin: 18px 0 4px; padding-top: 12px; border-top: 1px solid var(--line); }
 #tool-hint {
   position: absolute; left: 50%; top: 56px; transform: translateX(-50%); z-index: 6;
@@ -219,12 +229,16 @@ button, input, select { font: inherit; color: inherit; }
 #export-dlg .seg button.on { background: var(--accent); color: #fff; }
 #export-dlg .seg button:disabled { opacity: .45; cursor: default; }
 #print-dlg { position: fixed; inset: 0; z-index: 100; background: rgba(17,24,39,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+#lesson-dlg { position: fixed; inset: 0; z-index: 100; background: rgba(17,24,39,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
 #hall-dlg { position: fixed; inset: 0; z-index: 100; background: rgba(17,24,39,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
 #print-dlg[hidden] { display: none; }
+#lesson-dlg[hidden] { display: none; }
 #hall-dlg[hidden] { display: none; }
 #print-dlg .dlg { background: #fff; border-radius: 14px; padding: 16px 18px; width: min(440px, 100%); max-height: 100%; overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+#lesson-dlg .dlg { background: #fff; border-radius: 14px; padding: 16px 18px; width: min(560px, 100%); max-height: 100%; overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
 #hall-dlg .dlg { background: #fff; border-radius: 14px; padding: 16px 18px; width: min(440px, 100%); max-height: 100%; overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
 #print-dlg h2 { margin: 0 0 12px; font-size: 18px; }
+#lesson-dlg h2 { margin: 0 0 12px; font-size: 18px; }
 #hall-dlg h2 { margin: 0 0 12px; font-size: 18px; }
 #print-dlg .sel-row { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--muted); margin: 10px 0 4px; }
 #hall-dlg .sel-row { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--muted); margin: 10px 0 4px; }
@@ -232,10 +246,12 @@ button, input, select { font: inherit; color: inherit; }
 #print-dlg select { min-height: 40px; font-size: 15px; border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; background: #fff; color: inherit; }
 #hall-dlg select, #hall-dlg input { min-height: 40px; font-size: 15px; border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; background: #fff; color: inherit; }
 #print-dlg .dlg-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+#lesson-dlg .dlg-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 #hall-dlg .dlg-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 #print-dlg .act.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
 #hall-dlg .act.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
 #print-dlg .mat-msg { font-size: 13px; color: var(--muted); min-height: 1.2em; margin: 6px 0 0; }
+#lesson-dlg .mat-msg { font-size: 13px; color: var(--muted); min-height: 1.2em; margin: 6px 0 0; }
 #hall-dlg .mat-msg { font-size: 13px; color: var(--muted); min-height: 1.2em; margin: 6px 0 0; }
 .chk-row { display: flex !important; flex-direction: row !important; align-items: center; gap: 10px; font-size: 15px !important; color: inherit !important; min-height: 40px; cursor: pointer; }
 .chk-row input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
@@ -299,7 +315,7 @@ button, input, select { font: inherit; color: inherit; }
 @media print {
   @page { size: A4 landscape; margin: 10mm; }
   html, body { height: auto; overflow: visible; background: #fff; }
-  #app, #drag-ghost, #export-dlg, #mat-dlg, #print-dlg, #hall-dlg { display: none !important; }
+  #app, #drag-ghost, #export-dlg, #mat-dlg, #print-dlg, #hall-dlg, #lesson-dlg { display: none !important; }
   #print-area { display: block; }
   #print-area h1 { font-size: 18pt; margin: 0 0 6mm; }
   #print-area img { width: 100%; max-height: 170mm; object-fit: contain; }

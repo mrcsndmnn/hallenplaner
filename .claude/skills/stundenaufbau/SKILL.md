@@ -31,7 +31,8 @@ Die App selbst (`index.html`, `js/`, `css/`) wird dabei **nicht** verändert. Es
    - Materialliste je Station (gibt das Werkzeug aus)
    - kurze Beschreibung jeder Station mit Aufgabe, Variante leichter/schwerer und Sicherheitshinweis
    - Hinweis zum Öffnen: Planer → „Öffnen“ → Datei wählen; Stationskarten unter „Drucken“ → „Stationskarten“
-   - Plan-Dateien nur committen, wenn der Nutzer das möchte, denn GitHub Pages veröffentlicht alles aus `main`
+   - Plan-Dateien nur committen, wenn der Nutzer das möchte, denn GitHub Pages veröffentlicht alles aus `main` (`aufbauten/` steht deshalb in der `.gitignore`)
+8. **Als Stundenvorlage veröffentlichen** (nur auf Wunsch, nach Prüfung durch den Nutzer): `.json` und `.aufbau.js` nach `stundenvorlagen/` kopieren, dann `node stundenvorlagen/liste-erzeugen.js` ausführen (aktualisiert `stundenvorlagen/index.json`) und alles committen. Im Planer erscheint die Vorlage dann unter „Stundenvorlagen“; sie wird dort immer als Kopie geöffnet. Dateinamen nur mit a–z, 0–9, `-`, `_`.
 
 ## Koordinaten
 
@@ -111,4 +112,4 @@ plan.speichern('aufbauten/2026-12-17_springen.json');
 
 ## Beispiel
 
-`aufbauten/2026-12-17_springen-stationslauf.aufbau.js` ist ein vollständiges Beispiel: ein Stationslauf „Springen“ für Klasse 2 in Hallendrittel 1 mit den Aufbauten „Aufwärmen“ und „Hauptteil“. Neue Aufbauten am besten danach anlegen.
+`stundenvorlagen/2026-12-17_springen-stationslauf.aufbau.js` ist ein vollständiges Beispiel: ein Stationslauf „Springen“ für Klasse 2 in Hallendrittel 1 mit den Aufbauten „Aufwärmen“ und „Hauptteil“. Neue Aufbauten am besten danach anlegen.
