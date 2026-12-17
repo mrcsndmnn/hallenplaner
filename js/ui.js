@@ -430,7 +430,7 @@
 
     if (it.type === 'equip') {
       h += '<h2>Beschriftung</h2><label class="field-row">Text (z. B. „Station 3“)<input type="text" data-key="label" value="' + esc(it.label || '') + '"></label>';
-      h += '<div class="row2"><label class="field-row">Nummer<input type="text" data-key="number" maxlength="4" value="' + esc(it.number || '') + '"></label>';
+      h += '<div class="row2"><label class="field-row">(Stations-)Nummer<input type="text" data-key="number" maxlength="4" value="' + esc(it.number || '') + '"></label>';
       if (it.kind === 'kasten') h += '<label class="field-row">Kastenteile<input type="number" data-key="parts" min="1" max="8" step="1" value="' + esc(it.parts || '') + '"></label>';
       h += '</div>';
       var def = HP.equipment.get(it.kind) || { w: it.w, h: it.h, height: 0.3, unknown: true };
