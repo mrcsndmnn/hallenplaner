@@ -8,7 +8,7 @@ Browserbasierter Editor zum Planen von Geräteaufbauten in der Sporthalle – f�
 ## Funktionen
 
 - Dreifachhalle 45 × 27 m, maßstabsgetreu, mit Hallenteilung bei 15 m und 30 m; Ansicht „ganze Halle“ oder ein Hallendrittel
-- **1-Fach-Halle** 27 × 15 m (Größe eines Hallendrittels) mit Volleyball- und zwei Badmintonfeldern
+- **1-Fach-Halle** 27 × 15 m (Größe eines Hallendrittels) mit Volleyball- und zwei Badmintonfeldern – Standard bei einem neuen Plan (erster Start); die Halle lässt sich unter „Ansicht“ jederzeit umstellen, „Neu“ behält die gewählte Halle
 - **Eigene Hallenmaße** per Formular (Halle / Bereich → „Eigene Maße eingeben …“): Länge, Breite und 1–4 Hallenteile; Spielfelder werden passend vorgeschlagen
 - Spielfelder für Handball, Basketball, Volleyball (3 quer) und Badminton (6 quer), je Sportart ein-/ausblendbar
 - **Mittelkreis** einfügbar (Knopf unter den Sportarten): Radius einstellbar (Standard 1,80 m), verschieben, umfärben, löschen, „In die Hallenmitte setzen“

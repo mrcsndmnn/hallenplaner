@@ -72,8 +72,9 @@
   }
 
   function newDoc(type) {
-    var items = fieldItems(type || 'dreifach');
-    return attach({ app: 'hallenplaner', version: 2, title: '', hall: hallOf(type || 'dreifach'),
+    type = type || C.defaultHall || 'einfach';
+    var items = fieldItems(type);
+    return attach({ app: 'hallenplaner', version: 2, title: '', hall: hallOf(type),
       settings: defaultSettings(), setups: [{ id: setupId(), name: 'Aufbau 1', items: items }], active: 0 });
   }
 
@@ -272,7 +273,7 @@
     },
 
     reset: function () {
-      var type = S.doc ? S.doc.hall.type : 'dreifach';
+      var type = S.doc ? S.doc.hall.type : C.defaultHall;
       S.doc = newDoc(type);
       applyHall();
       undoStack = []; redoStack = [];

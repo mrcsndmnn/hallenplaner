@@ -20,6 +20,8 @@ HP.config = {
     // Eigene Maße: Länge, Breite und Zahl der Hallenteile stehen im Dokument (doc.hall)
     eigen: { name: 'Eigene Halle', length: 30, width: 20, dividers: [], custom: true }
   },
+  // Halle für einen neuen Plan (erster Start, ohne gespeicherten Stand)
+  defaultHall: 'einfach',
   customLimits: { minL: 6, maxL: 80, minW: 6, maxW: 60, maxParts: 4 },
 
   // Trennvorhänge (x-Positionen in m) – werden aus dem Hallentyp gesetzt
