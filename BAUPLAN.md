@@ -121,6 +121,8 @@ Draufsicht als vereinfachte, gut erkennbare Symbole mit Beschriftung. Maße sind
 | Weichbodenmatte | 3,00 × 2,00 m | blaues Rechteck, abgerundet |
 | Turnmatte | 2,00 × 1,00 m | grünes/blaues Rechteck |
 | Langbank (Turnbank) | 3,00 × 0,30 m | Holzfarbe, mit Fußandeutung |
+| Langbank eingehängt | 3,00 × 0,30 m | wie Langbank, Pfeile zeigen bergauf, hohes Ende mit Haken |
+| Kleiner Kasten | 0,50 × 0,50 m | Holzseiten, oben gepolstert |
 | Sprungkasten | 1,50 × 0,80 m | trapezförmig, Holzfarbe, Teilanzahl beschriftbar |
 | Kastendeckel / Kastenoberteil | 1,40 × 0,40 m | Lederfarbe |
 | Bock | 0,60 × 0,40 m (Füße ca. 0,90 × 0,70 m) | Lederkörper mit vier Füßen |
@@ -146,6 +148,10 @@ Draufsicht als vereinfachte, gut erkennbare Symbole mit Beschriftung. Maße sind
 | Medizinball | Ø 0,30 m |
 | Sprungseil | 2,50 m (Linie) |
 | Stange / Slalomstange | Ø 0,10 m |
+| Rollbrett | 0,60 × 0,40 m |
+| Kegel | Ø 0,10 m |
+| Kiste | 0,60 × 0,40 m |
+| Eimer | Ø 0,30 m |
 
 **Funktionen für Geräte:**
 - Einfügen per Antippen in der Palette (erscheint in der Mitte des sichtbaren Bereichs) oder per Ziehen auf die Halle
@@ -271,6 +277,6 @@ Für jeden weiteren Schritt: „Setze jetzt Schritt X aus `CLAUDE.md` um.“
 - [ ] Echte Maße der eigenen Halle (falls nicht 27 × 45 m)
 - [ ] Tatsächliche Linienfarben in der eigenen Halle
 - [ ] Maße der vorhandenen Geräte (vor allem Kasten, Bock, Barren, Bänke)
-- [ ] Fehlende Geräte ergänzen (z. B. Rollbretter, Pedalos, Turnkästen in Sondergröße)
+- [ ] Fehlende Geräte ergänzen (z. B. Pedalos; Rollbrett und Kleiner Kasten sind ergänzt)
 - [ ] Gewünschter Stil der Gerätesymbole: schlicht oder detailliert
 - [ ] Höhen der eigenen Geräte für die 3D-Ansicht (Kastenteile, Bock, Barren, Reck, Bänke) und Hallenhöhe

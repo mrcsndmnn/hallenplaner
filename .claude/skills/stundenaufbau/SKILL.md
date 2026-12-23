@@ -99,6 +99,7 @@ plan.speichern('aufbauten/2026-12-17_springen.json');
 - **Lehrkraft:** Stationen mit Absprung aus der Höhe (Kasten, Trampolin) nicht nebeneinander. Sie sollen von einem Punkt aus gut sichtbar sein; diesen Punkt in der Übergabe nennen.
 - **Organisation:** Laufrichtung je Station mit einem Pfeil, Rückweg gestrichelt. Treffpunkt bzw. Wartebereich als grüne Zone. Stationen im Uhrzeigersinn nummerieren, damit der Wechsel einfach ist.
 - **Material realistisch halten:** eine Schulhalle hat meist 1–2 Weichböden, 2–3 Kästen, 4–6 Langbänke und 10–20 Reifen. Bei Knappheit Alternativen vorschlagen.
+- **Langbank eingehängt** (`langbank_schraeg`): Das hohe Ende liegt ohne Drehung rechts (+x). An der oberen Wand also `drehung: 270`, `hoehe` = Höhe des eingehängten Endes. Matten auf beiden Seiten.
 - **Geräte ohne eigenes Symbol** mit dem nächstpassenden Gerät und einer Beschriftung (`text`) darstellen:
 
 | Gewünscht | Darstellen mit |

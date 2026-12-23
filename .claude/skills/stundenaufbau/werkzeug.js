@@ -28,7 +28,7 @@ function ladePlaner() {
 }
 const HP = ladePlaner();
 
-const WANDGERAETE = { sprossenwand: 1, handballtor: 1, basketballkorb: 1, ringe: 1, tau: 1, netz: 1, reck: 1 };
+const WANDGERAETE = { sprossenwand: 1, handballtor: 1, basketballkorb: 1, ringe: 1, tau: 1, netz: 1, reck: 1, langbank_schraeg: 1 };
 const LANDEGERAETE = { weichboden: 1 };
 const r2 = function (v) { return Math.round(v * 100) / 100; };
 

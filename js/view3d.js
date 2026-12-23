@@ -140,6 +140,68 @@
       [-fx, fx].forEach(function (x) { box(g, 0.06, hgt - 0.05, d + 0.1, x, (hgt - 0.05) / 2, 0, shade(c, -0.35)); });
       box(g, fx * 2, 0.08, 0.1, 0, 0.06, 0, shade(c, -0.2));
     },
+    // Langbank eingehängt: steht auf dem linken Fuß, das rechte Ende (+x) liegt auf Höhe hgt
+    benchincl: function (g, w, d, hgt, c) {
+      var b = new T.Group(), hb = 0.32, fx = w / 2 - Math.min(0.35, w * 0.15);
+      build.bench(b, w, d, hb, c);
+      // Einhängehaken am hohen Ende
+      [-1, 1].forEach(function (k) { box(b, 0.05, 0.16, 0.04, w / 2 + 0.02, hb - 0.08, k * d * 0.3, '#6b7280', { metalness: 0.4 }); });
+      var s = Math.max(0, Math.min(0.8, (hgt - hb) / (w / 2 + fx)));
+      b.rotation.z = Math.asin(s);
+      b.position.y = (fx + 0.03) * s;
+      g.add(b);
+    },
+    smallbox: function (g, w, d, hgt, c) {
+      // Vierseitiger Pyramidenstumpf: unten breiter, oben gepolstert
+      var geo = new T.CylinderGeometry(Math.SQRT1_2 * 0.84, Math.SQRT1_2, hgt - 0.05, 4);
+      geo.rotateY(Math.PI / 4);
+      geo.scale(w, 1, d);
+      geo = geo.toNonIndexed();
+      geo.computeVertexNormals();
+      var m = new T.Mesh(geo, mat(c));
+      m.position.y = (hgt - 0.05) / 2;
+      m.castShadow = true; m.receiveShadow = true;
+      addEdges(m, c);
+      g.add(m);
+      box(g, w * 0.86, 0.05, d * 0.86, 0, hgt - 0.025, 0, '#8b4a2b', { roughness: 0.6 });
+    },
+    scooter: function (g, w, d, hgt, c) {
+      var t = Math.min(0.03, hgt * 0.3), r = (hgt - t) / 2 * 0.9;
+      box(g, w, t, d, 0, hgt - t / 2, 0, c);
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (p) {
+        var x = p[0] * w * 0.32, z = p[1] * d * 0.32;
+        rod(g, [x, r, z - 0.015], [x, r, z + 0.015], r, '#1f2937');
+        box(g, 0.03, Math.max(0.005, hgt - t - r), 0.045, x, (hgt - t + r) / 2, z, '#6b7280', { metalness: 0.4 }, true);
+      });
+    },
+    pin: function (g, w, d, hgt, c) {
+      var r = Math.min(w, d) / 2;
+      var pts = [[0, 0], [0.55, 0], [0.8, 0.12], [1, 0.32], [0.8, 0.52], [0.42, 0.7], [0.4, 0.78], [0.52, 0.88], [0.4, 0.96], [0, 1]];
+      var m = new T.Mesh(new T.LatheGeometry(pts.map(function (p) { return new T.Vector2(p[0] * r, p[1] * hgt); }), 18), mat(shade(c, 0.8), { roughness: 0.5 }));
+      m.castShadow = true;
+      g.add(m);
+      cyl(g, r * 0.5, r * 0.5, hgt * 0.06, 0, hgt * 0.72, 0, c);
+    },
+    crate: function (g, w, d, hgt, c) {
+      var t = 0.025;
+      box(g, w, t, d, 0, t / 2, 0, shade(c, -0.2));
+      [-1, 1].forEach(function (s) {
+        box(g, w, hgt - t, t, 0, t + (hgt - t) / 2, s * (d / 2 - t / 2), c);
+        box(g, t, hgt - t, d - 2 * t, s * (w / 2 - t / 2), t + (hgt - t) / 2, 0, shade(c, -0.08));
+      });
+    },
+    bucket: function (g, w, d, hgt, c) {
+      var r = Math.min(w, d) / 2;
+      var m = new T.Mesh(new T.CylinderGeometry(r, r * 0.75, hgt, 24, 1, true), mat(c, { side: T.DoubleSide }));
+      m.position.y = hgt / 2;
+      m.castShadow = true;
+      g.add(m);
+      cyl(g, r * 0.75, r * 0.75, 0.01, 0, 0.006, 0, shade(c, -0.2), null, 24);
+      var h = new T.Mesh(new T.TorusGeometry(r, 0.006, 6, 24, Math.PI), mat('#6b7280', { metalness: 0.5 }));
+      h.position.y = hgt;
+      h.rotation.x = Math.PI / 3;
+      g.add(h);
+    },
     box: function (g, w, d, hgt, c, it) {
       var n = Math.max(1, Math.min(8, parseInt(it.parts, 10) || 5));
       var ph = hgt / n;

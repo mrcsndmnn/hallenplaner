@@ -990,7 +990,7 @@
     S.change(function (d) { d.items = d.items.filter(function (x) { return !ids[x.id]; }); });
   }
 
-  // Geräte zu Zeilen zusammenfassen: umgedrehte Bank = Langbank, Kasten nach Teilen getrennt
+  // Geräte zu Zeilen zusammenfassen: umgedrehte oder eingehängte Bank = Langbank, Kasten nach Teilen getrennt
   function materialRows(region, items) {
     var EQ = HP.equipment, rows = {}, order = [];
     equipIn(region, items).forEach(function (it) {
@@ -1001,18 +1001,18 @@
       if (base.id === 'kasten') { var n = it.parts || def.parts || 5; key += '|' + n; name += ' (' + n + '-teilig)'; }
       var r = rows[key];
       if (!r) {
-        r = rows[key] = { key: key, name: name, cat: base.cat, count: 0, flipped: 0, nums: [], labels: [], idx: EQ.list.indexOf(base) };
+        r = rows[key] = { key: key, name: name, cat: base.cat, count: 0, notes: {}, nums: [], labels: [], idx: EQ.list.indexOf(base) };
         order.push(r);
       }
       r.count++;
-      if (def.material) r.flipped++;
+      if (def.material) { var mn = def.materialNote || 'umgedreht'; r.notes[mn] = (r.notes[mn] || 0) + 1; }
       if (it.number !== '' && it.number != null && r.nums.indexOf(String(it.number)) < 0) r.nums.push(String(it.number));
       if (it.label && r.labels.indexOf(it.label) < 0) r.labels.push(it.label);
     });
     order.sort(function (a, b) { return a.idx - b.idx || a.key.localeCompare(b.key, 'de', { numeric: true }); });
     order.forEach(function (r) {
       var d = [];
-      if (r.flipped) d.push('davon ' + r.flipped + ' umgedreht');
+      Object.keys(r.notes).forEach(function (n) { d.push('davon ' + r.notes[n] + ' ' + n); });
       if (r.nums.length) d.push('Nr. ' + r.nums.sort(function (a, b) { return a.localeCompare(b, 'de', { numeric: true }); }).join(', '));
       if (r.labels.length) d.push(r.labels.join(', '));
       r.detail = d.join(' · ');

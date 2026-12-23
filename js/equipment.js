@@ -55,6 +55,57 @@
       R(g, fx - 0.04, -h / 2 - 0.06, 0.08, h + 0.12, { fill: shade(c, -0.45) });
       R(g, -fx, -0.05, fx * 2, 0.1, { fill: shade(c, 0.15), stroke: shade(c, -0.45), strokeWidth: 0.015, cornerRadius: 0.02 });
     },
+    // Langbank schräg eingehängt: das hohe Ende liegt rechts (+x), der Pfeil zeigt bergauf
+    benchincl: function (g, w, h, c) {
+      draw.bench(g, w, h, c);
+      R(g, w / 2 - 0.08, -h / 2 - 0.05, 0.08, h + 0.1, { fill: STEEL, cornerRadius: 0.02 });
+      var a = Math.min(h * 0.32, w * 0.1);
+      [-0.22, 0, 0.22].forEach(function (f) {
+        Ln(g, [w * f - a, -a, w * f, 0, w * f - a, a], { stroke: DARK, strokeWidth: 0.03 });
+      });
+    },
+    // Kleiner Turnkasten: vier schräge Holzseiten, oben gepolstert
+    smallbox: function (g, w, h, c) {
+      var i = Math.min(w, h) * 0.16;
+      R(g, -w / 2, -h / 2, w, h, { fill: c, stroke: shade(c, -0.45), strokeWidth: 0.02, cornerRadius: 0.02 });
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (p) {
+        Ln(g, [p[0] * w / 2, p[1] * h / 2, p[0] * (w / 2 - i), p[1] * (h / 2 - i)], { stroke: shade(c, -0.45), strokeWidth: 0.015 });
+      });
+      R(g, -w / 2 + i, -h / 2 + i, w - 2 * i, h - 2 * i, { fill: LEATHER, stroke: shade(LEATHER, -0.3), strokeWidth: 0.015, cornerRadius: 0.03 });
+    },
+    // Rollbrett: vier Rollen schauen seitlich unter dem Brett hervor
+    scooter: function (g, w, h, c) {
+      var rw = w * 0.16, rh = h * 0.1;
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (p) {
+        R(g, p[0] * w * 0.32 - rw / 2, p[1] * (h / 2 - rh / 2) - rh / 2, rw, rh, { fill: DARK, cornerRadius: rh * 0.3 });
+      });
+      R(g, -w / 2, -h / 2 + rh * 0.6, w, h - rh * 1.2, { fill: c, stroke: shade(c, -0.4), strokeWidth: 0.02, cornerRadius: Math.min(w, h) * 0.15 });
+      [-1, 1].forEach(function (s) {
+        R(g, -w * 0.17, s * h * 0.24 - h * 0.035, w * 0.34, h * 0.07, { fill: shade(c, -0.45), cornerRadius: h * 0.035 });
+      });
+    },
+    // Kegel von oben: Bauch, heller Hals, farbiger Ring
+    pin: function (g, w, h, c) {
+      var r = Math.min(w, h) / 2;
+      Ci(g, 0, 0, r, { fill: shade(c, 0.75), stroke: shade(c, -0.4), strokeWidth: r * 0.1 });
+      Ci(g, 0, 0, r * 0.55, { stroke: c, strokeWidth: r * 0.25 });
+    },
+    // Kiste: oben offen, Griffe an den kurzen Seiten
+    crate: function (g, w, h, c) {
+      var t = Math.min(w, h) * 0.1;
+      R(g, -w / 2, -h / 2, w, h, { fill: c, stroke: shade(c, -0.45), strokeWidth: 0.02, cornerRadius: 0.03 });
+      R(g, -w / 2 + t, -h / 2 + t, w - 2 * t, h - 2 * t, { fill: shade(c, -0.45), cornerRadius: 0.02 });
+      [-1, 1].forEach(function (s) {
+        R(g, s * (w / 2 - t / 2) - t * 0.25, -h * 0.16, t * 0.5, h * 0.32, { fill: shade(c, -0.6), cornerRadius: t * 0.25 });
+      });
+    },
+    // Eimer: oben offen, mit Henkel
+    bucket: function (g, w, h, c) {
+      var r = Math.min(w, h) / 2;
+      Ci(g, 0, 0, r * 0.94, { fill: shade(c, -0.45), stroke: c, strokeWidth: r * 0.14 });
+      Ci(g, 0, 0, r * 0.6, { fill: shade(c, -0.25) });
+      g.add(new Konva.Arc({ x: 0, y: 0, innerRadius: r * 0.92, outerRadius: r * 0.98, angle: 180, rotation: 0, fill: STEEL }));
+    },
     // Kastenmittelteil: offener Holzrahmen, innen sieht man den Boden
     boxmid: function (g, w, h, c) {
       var t = Math.min(0.06, Math.min(w, h) * 0.12);
@@ -233,7 +284,7 @@
 
   // Katalog: id, Höhe (m, für die 3D-Ansicht), Name, Gruppe, Länge w, Breite h, Farbe, Zeichenart
   // Höhe: Ringe = Höhe der Ringe über dem Boden, Netz = Netzoberkante, Hochsprung = Lattenhöhe,
-  // Basketballkorb = Ringhöhe, Reck/Barren = Stangen-/Holmhöhe. Kasten: Höhe ergibt sich aus der Teilezahl.
+  // Langbank eingehängt = Höhe des eingehängten Endes, Basketballkorb = Ringhöhe, Reck/Barren = Stangen-/Holmhöhe. Kasten: Höhe ergibt sich aus der Teilezahl.
   // round: Seitenverhältnis beim Skalieren beibehalten
   // stretch: nur in Längsrichtung ziehbar
   var list = [
@@ -242,6 +293,8 @@
     { id: 'langbank', height: 0.32, name: 'Langbank', cat: 'gross', w: 3.0, h: 0.3, color: WOOD, draw: 'bench' },
     { id: 'kasten', height: 1.0, name: 'Sprungkasten', cat: 'gross', w: 1.5, h: 0.8, color: WOOD, draw: 'box', parts: 5 },
     { id: 'langbank_kopf', material: 'langbank', height: 0.32, name: 'Langbank umgedreht', cat: 'gross', w: 3.0, h: 0.3, color: WOOD, draw: 'benchup' },
+    { id: 'langbank_schraeg', material: 'langbank', materialNote: 'eingehängt', height: 1.3, name: 'Langbank eingehängt', cat: 'gross', w: 3.0, h: 0.3, color: WOOD, draw: 'benchincl' },
+    { id: 'kleinkasten', height: 0.45, name: 'Kleiner Kasten', cat: 'gross', w: 0.5, h: 0.5, color: WOOD, draw: 'smallbox' },
     { id: 'kastenmittelteil', height: 0.2, name: 'Kastenmittelteil', cat: 'gross', w: 1.4, h: 0.75, color: WOOD, draw: 'boxmid' },
     { id: 'kastendeckel', height: 0.3, name: 'Kastenoberteil', cat: 'gross', w: 1.4, h: 0.4, color: LEATHER, draw: 'boxtop' },
     { id: 'kastendeckel_kopf', material: 'kastendeckel', height: 0.3, name: 'Kastenoberteil umgedreht', cat: 'gross', w: 1.4, h: 0.4, color: LEATHER, draw: 'boxtopup' },
@@ -265,7 +318,11 @@
     { id: 'ball', height: 0.22, name: 'Ball', cat: 'klein', w: 0.22, h: 0.22, color: '#f59e0b', draw: 'ball', round: true },
     { id: 'medizinball', height: 0.3, name: 'Medizinball', cat: 'klein', w: 0.3, h: 0.3, color: '#7c2d12', draw: 'medball', round: true },
     { id: 'sprungseil', height: 0.02, name: 'Sprungseil', cat: 'klein', w: 2.5, h: 0.3, color: '#2563eb', draw: 'jumprope' },
-    { id: 'stange', height: 1.7, name: 'Slalomstange', cat: 'klein', w: 0.1, h: 0.1, color: '#d62828', draw: 'pole', round: true }
+    { id: 'stange', height: 1.7, name: 'Slalomstange', cat: 'klein', w: 0.1, h: 0.1, color: '#d62828', draw: 'pole', round: true },
+    { id: 'rollbrett', height: 0.15, name: 'Rollbrett', cat: 'klein', w: 0.6, h: 0.4, color: '#f08c00', draw: 'scooter' },
+    { id: 'kegel', height: 0.3, name: 'Kegel', cat: 'klein', w: 0.1, h: 0.1, color: '#d62828', draw: 'pin', round: true },
+    { id: 'kiste', height: 0.3, name: 'Kiste', cat: 'klein', w: 0.6, h: 0.4, color: '#1d5fd1', draw: 'crate' },
+    { id: 'eimer', height: 0.28, name: 'Eimer', cat: 'klein', w: 0.3, h: 0.3, color: '#2b9348', draw: 'bucket', round: true }
   ];
 
   var byId = {};
@@ -290,7 +347,7 @@
   }
 
   // Stapeln: Auf diesen Geräten kann etwas liegen (Oberfläche = Gerätehöhe)
-  var SUPPORT = { softmat: 1, mat: 1, bench: 1, benchup: 1, box: 1, boxtop: 1, boxtopup: 1, boxmid: 1, springboard: 1, bock: 1 };
+  var SUPPORT = { softmat: 1, mat: 1, bench: 1, benchup: 1, box: 1, boxtop: 1, boxtopup: 1, boxmid: 1, springboard: 1, bock: 1, smallbox: 1, scooter: 1 };
   // Diese Geräte stehen immer auf dem Boden bzw. hängen an Wand/Decke
   var FIXED = { rings: 1, rope: 1, basket: 1, wallbars: 1, reck: 1, net: 1, highjump: 1, goal: 1 };
 
